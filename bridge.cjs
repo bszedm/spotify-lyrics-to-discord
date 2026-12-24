@@ -7,7 +7,8 @@ function activity(x){
  const title=clean(x.title)||'Spotify',artist=clean(x.artist),line=clean(x.line),composer=clean(x.composer);
  const cover=/^(?:spotify:image:|https:\/\/i\.scdn\.co\/image\/)([a-f0-9]{40})$/i.exec(clean(x.cover));
  const album=clean(x.album);
- const a={type:2,details:title.length===1?'♪ '+title:title,state:line.length>=2?line:clean('♪ '+(line||artist||album||'Spotify')),status_display_type:1};
+ const type=[0,2,3].includes(x.activityType)?x.activityType:2;
+ const a={type,details:title.length===1?'♪ '+title:title,state:line.length>=2?line:clean('♪ '+(line||artist||album||'Spotify')),status_display_type:1};
  const tail=clean(x.tail);
  if(cover){
    const caption=clean([composer?(isHu?'Zeneszerző: ':'Composer: ')+composer:'',album,line?artist:''].filter(Boolean).join(' · '));
@@ -207,7 +208,7 @@ function main(){
    if(!ready||nonce||JSON.stringify(desired)===sent)return;
    while(recent.length&&now-recent[0]>=20200)recent.shift();
    if(recent.length>=5)return;
-   const urgent=!desired||!previous||previous.details!==desired.details||
+   const urgent=!desired||!previous||previous.type!==desired.type||previous.details!==desired.details||
      Math.abs(previous.timestamps?.start-desired.timestamps?.start)>2;
    if(!eligible(now,recent,plan?.starts,urgent))return;
    previous=desired;

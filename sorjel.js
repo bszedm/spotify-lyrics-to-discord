@@ -2,6 +2,30 @@
   const isHu=window.navigator?.language?.startsWith('hu');
   if (window.__sorjel) return;
   window.__sorjel = true;
+  const defaultActivity=2;
+  const modes=[
+    [0,isHu?'Playing · Játszik':'Playing'],
+    [2,isHu?'Listening · Hallgatja':'Listening'],
+    [3,isHu?'Watching · Nézi':'Watching']
+  ];
+  let activityType=defaultActivity,modeMenu=null;
+  try{
+    const saved=window.localStorage?.getItem('sorjel.activityType');
+    if(['0','2','3'].includes(saved))activityType=Number(saved);
+  }catch{}
+  function registerModes(){
+    const menu=window.Spicetify?.Menu;
+    if(modeMenu||!menu?.Item||!menu?.SubMenu)return;
+    const items=modes.map(([type,label])=>new menu.Item(label,activityType===type,()=>{
+      activityType=type;
+      try{window.localStorage?.setItem('sorjel.activityType',String(type))}catch{}
+      items.forEach((entry,i)=>entry.setState(modes[i][0]===type));
+      last='';
+      Spicetify.showNotification?.('Sorjel · '+label);
+    }));
+    modeMenu=new menu.SubMenu(isHu?'Sorjel · Aktivitás típusa':'Sorjel · Activity type',items);
+    modeMenu.register();
+  }
   let uri='', composer='', pending=false, clear=false, last='', since=0;
   const btn=document.createElement('button');
   const ctx=document.createElement('canvas').getContext?.('2d');
@@ -150,6 +174,7 @@
   }
   let bound=null;
   async function tick(){
+    try{registerModes()}catch{}
     const p=window.Spicetify?.Player, item=p?.data?.item;
     autoCache(item?.uri);
     if(pending||(!uri&&!clear))return;
@@ -176,7 +201,7 @@
         const timed=background(item.uri,position+1000);
         [line,tail]=wrap(timed||visible);
       }catch{forecast=null}
-      data={...meta,composer,line,tail,position,forecast,duration,trackId:item.uri.slice(14),delay,revision};
+      data={...meta,composer,line,tail,position,forecast,duration,trackId:item.uri.slice(14),delay,revision,activityType};
     }
     const signature=JSON.stringify(data&&{...data,position:undefined,forecast:forecast&&[forecast.line,forecast.tail,Math.round(data.position+forecast.starts[0])]});
     const origin=Date.now()-data?.position;

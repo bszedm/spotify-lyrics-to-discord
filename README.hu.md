@@ -11,6 +11,12 @@ A Sorjel megjeleníti a Discord-profilodon az aktuális dalszövegsort, a szám 
 | Számot váltasz | A következő zenét is megosztja a **Leállítás** gomb megnyomásáig |
 | Szünetelteted a zenét | A következő engedélyezett frissítéskor törli az aktivitást |
 
+### A Discord-aktivitás típusának kiválasztása
+
+A Spotify profilmenüjében nyisd meg a **Sorjel · Aktivitás típusa** almenüt. Válassz a **Playing** (Játszik), **Listening** (Hallgatja, alapértelmezett) és **Watching** (Nézi) között. A pipa mutatja az aktív választást. A Sorjel ezen a gépen megjegyzi a módot, és a következő engedélyezett Discord-frissítéskor elküldi. Ha frissítés után hiányzik a menü, indítsd újra a Spotifyt.
+
+Az egyidejű aktivitások sorrendjét a Discord határozza meg. A Playing mód nem garantál elsőbbséget a játékokkal szemben. Az időcsík ebben a módban eltérően jelenhet meg vagy elmaradhat.
+
 ### Ha nincs dalszöveg
 
 A cím, az előadó, az album, a borító és a lejátszás állása az elérhető adatok alapján szöveg nélkül is megjelenik. A Sorjel először a mentett időzített szöveget keresi, utána a Lyrics Plus aktív sorát, végül a Spotify saját megnyitott nézetében kiemelt sort. Lejátszás közben újra ellenőrzi a forrásokat. A Spotify saját nézetének felismerése verziófüggő. A Sorjel nem olvas ki tokent, nem használ belső dalszöveg-API-t és nem tölt le dalszöveget. Ha nincs helyi időzített példány, hagyd nyitva valamelyik szinkronizált nézetet.

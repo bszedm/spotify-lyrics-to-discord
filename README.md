@@ -11,6 +11,12 @@ Sorjel shows the current line of a song on your Discord profile alongside the ti
 | Switch tracks | Follows the next track until you select **Stop** |
 | Pause playback | Requests removal of the activity within the update budget |
 
+### Choose the Discord activity type
+
+Open the Spotify profile menu → **Sorjel · Activity type** and choose **Playing**, **Listening** (default) or **Watching**. The check mark indicates your selection. Sorjel remembers it on this device and sends it with the next permitted Discord update. After updating, restart Spotify once if the menu is missing.
+
+Discord decides the order of simultaneous activities. Playing cannot pin Sorjel above games. The time bar may look different or disappear in Playing mode.
+
 ### When lyrics are missing
 
 Sorjel keeps the title, artist, album, artwork and progress when those fields are available. It checks timed Lyrics Plus saves, the active Lyrics Plus line and then the highlighted line in Spotify’s own open lyrics view. It keeps checking during playback. Native detection depends on the Spotify version. No private lyrics API, token extraction or remote lyrics download is used. Without a local timed copy, keep one synced lyrics view open.

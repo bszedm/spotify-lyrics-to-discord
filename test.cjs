@@ -92,13 +92,13 @@ const windowMock={Spicetify};vm.runInNewContext(fs.readFileSync('sorjel.js','utf
  assert.equal(writes.at(-1).args.activity.state,txt);
  ack();now+=22000;
  const key='a'.repeat(64);
- const track={title:'Háttér',artist:'Teszt',position:10000,duration:360000,trackId:'c'.repeat(22),revision:5};
+ const track={title:'Háttér',artist:'Teszt',position:10000,duration:360000,trackId:'c'.repeat(22),revision:5,activityType:0};
  const sheet=Array.from({length:72},(_,i)=>[i*5000,'Sor '+i]);
  assert.equal(post(key,track),409);
  assert.equal(post(key,{...track,sheet}),204);
- loop();assert.equal(writes.at(-1).args.activity.state,'Sor 2');
+ loop();assert.equal(writes.at(-1).args.activity.state,'Sor 2');assert.equal(writes.at(-1).args.activity.type,0);
  for(const [delta,line] of [[90000,20],[180000,56],[75000,71]]){
-   ack();now+=delta;loop();assert.equal(writes.at(-1).args.activity.state,'Sor '+line);
+   ack();now+=delta;loop();assert.equal(writes.at(-1).args.activity.state,'Sor '+line);assert.equal(writes.at(-1).args.activity.type,0);
  }
  ack();now+=5000;loop();assert.equal(writes.at(-1).args.activity,null);
  ack();now+=22000;post(key,{...track,sheet,position:290000});loop();ack();
