@@ -1,0 +1,11 @@
+pair.txt
+application-id.txt
+auto.off
+*.exe
+*.zip
+*.log
+.env*
+node_modules/
+.vscode/
+.DS_Store
+Thumbs.db
