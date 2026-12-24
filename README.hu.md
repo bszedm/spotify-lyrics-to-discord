@@ -11,6 +11,10 @@ A Sorjel megjeleníti a Discord-profilodon az aktuális dalszövegsort, a szám 
 | Számot váltasz | A következő zenét is megosztja a **Leállítás** gomb megnyomásáig |
 | Szünetelteted a zenét | A következő engedélyezett frissítéskor törli az aktivitást |
 
+### Ha nincs dalszöveg
+
+A cím, az előadó, az album, a borító és a lejátszás állása az elérhető adatok alapján szöveg nélkül is megjelenik. A Sorjel először a mentett időzített szöveget keresi, utána a Lyrics Plus aktív sorát, végül a Spotify saját megnyitott nézetében kiemelt sort. Lejátszás közben újra ellenőrzi a forrásokat. A Spotify saját nézetének felismerése verziófüggő. A Sorjel nem olvas ki tokent, nem használ belső dalszöveg-API-t és nem tölt le dalszöveget. Ha nincs helyi időzített példány, hagyd nyitva valamelyik szinkronizált nézetet.
+
 ### Windows x64 telepítő
 
 **[Sorjel-Setup.exe letöltése](https://github.com/bszedm/spotify-lyrics-to-discord/releases/latest/download/Sorjel-Setup.exe)** · [Kiadások és SHA-256](https://github.com/bszedm/spotify-lyrics-to-discord/releases/latest)

@@ -3,12 +3,16 @@ const isHu=Intl.DateTimeFormat().resolvedOptions().locale.startsWith('hu');
 const fs=require('node:fs'),net=require('node:net'),http=require('node:http'),crypto=require('node:crypto');
 const clean=x=>typeof x==='string'?x.replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/g,' ').trim().slice(0,125).replace(/[\ud800-\udbff]$/,''):'';
 function activity(x){
- if(!x||!clean(x.title)||!clean(x.artist))return null;
- const title=clean(x.title),artist=clean(x.artist),line=clean(x.line),composer=clean(x.composer);
+ if(!x||(!clean(x.title)&&!clean(x.artist)))return null;
+ const title=clean(x.title)||'Spotify',artist=clean(x.artist),line=clean(x.line),composer=clean(x.composer);
  const cover=/^(?:spotify:image:|https:\/\/i\.scdn\.co\/image\/)([a-f0-9]{40})$/i.exec(clean(x.cover));
- const a={type:2,details:title,state:line.length>=2?line:('♪ '+(line||artist)),status_display_type:1};
+ const album=clean(x.album);
+ const a={type:2,details:title.length===1?'♪ '+title:title,state:line.length>=2?line:clean('♪ '+(line||artist||album||'Spotify')),status_display_type:1};
  const tail=clean(x.tail);
- if(cover)a.assets={large_image:'https://i.scdn.co/image/'+cover[1],large_text:tail.length>=2?tail:tail?'…'+tail:clean([composer?(isHu?'Zeneszerző: ':'Composer: ')+composer:'',clean(x.album),artist].filter(Boolean).join(' · '))};
+ if(cover){
+   const caption=clean([composer?(isHu?'Zeneszerző: ':'Composer: ')+composer:'',album,line?artist:''].filter(Boolean).join(' · '));
+   a.assets={large_image:'https://i.scdn.co/image/'+cover[1],large_text:tail.length>=2?tail:tail?'…'+tail:caption.length>=2?caption:a.details};
+ }else if(!line&&artist&&album)a.state=clean('♪ '+artist+' · '+album);
  if(!cover&&tail)a.state=clean(a.state+' '+tail);
  if(cover){
    a.assets.small_image='https://open.spotifycdn.com/cdn/images/favicon32.b64ecc03.png';

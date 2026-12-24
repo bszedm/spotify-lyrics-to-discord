@@ -55,10 +55,28 @@
       return read(row);
     }catch{return ''}
   }
-  function current(){
-    const lines=[...document.querySelectorAll(selector)].filter(x=>x.getClientRects().length);
-    return lines.length===1 ? lines[0].innerText.trim().split('\n')[0] : '';
+  // Only inspect a rendered active line. Spotify may change its CSS classes.
+  const nativeSelector='.SOT5gG00YqnGQ4uR7PwQ > .lyrics-lyricsContent-text, [data-testid="lyrics-line"][aria-current="true"] .lyrics-lyricsContent-text, .lyrics-lyricsContent-active > .lyrics-lyricsContent-text';
+  let prev='',blocked='';
+  function current(changed){
+    if(changed){blocked=prev;prev=''}
+    try{
+      for(const query of [selector,nativeSelector]){
+        const lines=[...document.querySelectorAll(query)].filter(x=>x.getClientRects().length);
+        if(lines.length!==1)continue;
+        const text=(lines[0].innerText||'').trim().split('\n')[0];
+        if(!text||text===blocked||/^[♪♫🎵\s]+$/u.test(text))continue;
+        if(changed)return '';
+        blocked='';prev=text;return text;
+      }
+    }catch{}
+    return '';
   }
+  function readNumber(fn,fallback){
+    try{const value=fn();if(Number.isFinite(value))return value}catch{}
+    return Number.isFinite(Number(fallback))?Number(fallback):undefined;
+  }
+  let meta={};
   btn.onclick=()=>{
     if(uri){stop();window.localStorage?.setItem('sorjel.paused','yes');return}
     const item=window.Spicetify?.Player?.data?.item;
@@ -73,7 +91,7 @@
     ok.textContent=(isHu?'Folyamatos megosztás':'Share continuously');ok.style.cssText=btn.style.cssText+';position:static';
     ok.onclick=()=>{
       if(Spicetify.Player.data?.item?.uri===item.uri){
-        window.localStorage?.removeItem('sorjel.paused');composer=input.value.trim();uri=item.uri;btn.textContent=(isHu?'Sorjel · Leállítás':'Sorjel · Stop');
+        window.localStorage?.removeItem('sorjel.paused');meta={};composer=input.value.trim();uri=item.uri;btn.textContent=(isHu?'Sorjel · Leállítás':'Sorjel · Stop');
       }
       Spicetify.PopupModal.hide();
     };
@@ -84,15 +102,23 @@
     const p=window.Spicetify?.Player, item=p?.data?.item;
     const track=/^spotify:track:[A-Za-z0-9]{22}$/.test(item?.uri);
     const changed=uri&&track&&item.uri!==uri;
-    if(changed){uri=item.uri;composer=typeof item.metadata?.composer==='string'?item.metadata.composer:'';}
+    if(changed){uri=item.uri;meta={};composer=typeof item.metadata?.composer==='string'?item.metadata.composer:'';}
     let data=null;
     if(uri&&track&&p.isPlaying()){
       const m=item.metadata||{};
-      const position=p.getProgress?.();
-      const [line,tail]=wrap(background(item.uri,position+1000)||(!changed?current():''));
-      data={title:m.title||item.name,artist:m.artist_name||item.artists?.map(a=>a.name).join(', '),
-        album:m.album_title||item.album?.name,cover:m.image_url||m.image_xlarge_url||item.album?.images?.[0]?.url,
-        composer,line,tail,position,forecast,duration:p.getDuration?.()??item.duration?.milliseconds};
+      const position=readNumber(()=>p.getProgress());
+      const duration=readNumber(()=>p.getDuration(),item.duration?.milliseconds??m.duration??item.duration);
+      const cover=[m.image_url,m.image_xlarge_url,m.image_large_url,m.image_small_url,item.album?.images?.[0]?.url,item.images?.[0]?.url].find(v=>/^(spotify:image:|https:\/\/i\.scdn\.co\/image\/)[a-f0-9]{40}$/i.test(v));
+      const artist=Array.isArray(item.artists)?item.artists.map(a=>a?.name).filter(Boolean).join(', '):'';
+      meta={title:m.title||item.name||item.title||meta.title,artist:m.artist_name||artist||item.artist?.name||meta.artist,
+        album:m.album_title||m.album_name||item.album?.name||meta.album,cover:cover||meta.cover};
+      let line='',tail='';forecast=null;
+      try{
+        const visible=current(changed);
+        const timed=background(item.uri,position+1000);
+        [line,tail]=wrap(timed||visible);
+      }catch{forecast=null}
+      data={...meta,composer,line,tail,position,forecast,duration};
     }
     const body=JSON.stringify(data);
     const signature=JSON.stringify(data&&{...data,position:undefined,forecast:forecast&&[forecast.line,forecast.tail,Math.round(data.position+forecast.starts[0])]});
