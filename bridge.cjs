@@ -75,11 +75,20 @@ function localTimeline(data,now){
      }catch{}
    }
  }
- if(!localRows.length)return;
- const t=data.position+1000;
- data.line=localRows.findLast(r=>r[0]<=t)?.[1]||'';data.tail='';
- data.upcoming=localRows.filter(r=>r[0]>t&&r[0]<=t+75000).slice(0,48).map(r=>[r[0]-t,r[1]]);
- data.forecast=null;
+ return localRows;
+}
+// Anchor each confirmed playback position to a monotonic clock. Seeking
+// in either direction and skipped timer ticks use the same binary search.
+function lineAt(clock,now){
+ const t=now-clock.origin+clock.lead,rows=clock.rows;
+ let lo=0,hi=rows.length;
+ while(lo<hi){
+   const mid=(lo+hi)>>1;
+   if(rows[mid][0]<=t)lo=mid+1;else hi=mid;
+ }
+ const row=rows[lo-1];
+ const ended=row&&row[2]>row[0]&&t>=row[2];
+ return {index:lo,ended:!!ended,text:ended?'':row?.[1]||''};
 }
 function splitRow(text){
  const str=clean(text);
@@ -94,35 +103,68 @@ function main(){
  if(!/^[a-f0-9]{64}$/.test(pair))throw Error((isHu?'Futtasd a telepítőt.':'Run setup first.'));
  let desired=null,seen=0,sent='null',ready=preview,sock,nonce='',deadline=0;
  const recent=[];
- let plan=null,previous=null;
+ let plan=null,previous=null,clock=null,cache=null;
+ function advance(now){
+   if(!clock)return;
+   if(now>=clock.end){desired=plan=clock=cache=null;return}
+   if(!clock.rows.length){
+     if(now-seen>15000&&!clock.metadataOnly){
+       clock.metadataOnly=true;
+       desired={...activity({...clock.meta,line:'',tail:''}),timestamps:clock.timestamps};
+       plan=null;
+     }
+     return;
+   }
+   const {index,ended,text}=lineAt(clock,now);
+   if(index===clock.index&&ended===clock.ended)return;
+   clock.index=index;clock.ended=ended;
+   const card=activity({...clock.meta,...splitRow(text)});
+   card.timestamps=clock.timestamps;
+   desired=card;
+   plan={starts:clock.rows.slice(index,index+32).map(r=>clock.origin+r[0]-clock.lead)};
+ }
  const server=http.createServer((req,res)=>{
    const end=n=>{res.writeHead(n,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Private-Network':'true','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'});res.end()};
    if(req.headers.host!=='127.0.0.1:38764'||req.url!=='/'+pair)return end(403);
    if(req.method==='OPTIONS')return end(204);
-   if(req.method!=='POST'||!(Number(req.headers['content-length'])<=65536))return end(400);
+   if(req.method!=='POST'||!(Number(req.headers['content-length'])<=4194304))return end(400);
    let body='';req.setEncoding('utf8');req.on('data',s=>body+=s);
    req.on('end',()=>{try{
      const data=JSON.parse(body);
+     const now=performance.now();
+     let rows=[],lead=1000;
      if(data){
-       localTimeline(data,Date.now());
+       if(Number.isInteger(data.revision)){
+         if(Array.isArray(data.sheet)){
+           const timed=data.sheet.filter(r=>Array.isArray(r)&&Number.isFinite(r[0])&&typeof r[1]==='string')
+             .sort((a,b)=>a[0]-b[0]);
+           cache={id:data.trackId,rev:data.revision,rows:timed};
+         }
+         if(!cache||cache.id!==data.trackId||cache.rev!==data.revision)return end(409);
+         rows=cache.rows;
+         if(Number.isFinite(data.delay))lead+=data.delay;
+         delete data.sheet;
+       }
+       const local=localTimeline(data,now);
+       if(local?.length){rows=local;lead=1000}
        if(!data.tail)Object.assign(data,splitRow(data.line));
-     }
+     }else cache=null;
      const update=activity(data);
      if(update?.timestamps&&desired?.timestamps&&update.details===desired.details&&
         Math.abs(update.timestamps.start-desired.timestamps.start)<=1&&
         Math.abs(update.timestamps.end-desired.timestamps.end)<=1)update.timestamps=desired.timestamps;
-     desired=update;seen=Date.now();plan=null;
+     desired=update;seen=now;plan=null;clock=null;
+     if(update?.timestamps){
+       const origin=now-data.position;
+       clock={origin,end:origin+data.duration,lead,rows,meta:data,timestamps:update.timestamps};
+       if(rows.length){advance(now);return end(204)}
+     }
      const f=data?.forecast;
      if(update&&Array.isArray(f?.starts)&&f.starts.length&&f.starts.length<=32&&
        f.starts.every((t,i)=>Number.isFinite(t)&&t>0&&t<=20200&&(!i||t>f.starts[i-1]))){
        const next=activity({...data,line:f.line,tail:f.tail});
        next.timestamps=update.timestamps;
        plan={starts:f.starts.map(t=>seen+t),next};
-     }
-     if(update&&Array.isArray(data.upcoming)&&data.upcoming.length){
-       const queue=data.upcoming.slice(0,48).filter(r=>Array.isArray(r)&&Number.isFinite(r[0])&&r[0]>0&&r[0]<=75000&&typeof r[1]==='string')
-         .map(([dt,text])=>({at:seen+dt,card:{...activity({...data,...splitRow(text)}),timestamps:update.timestamps}}));
-       if(queue.length)plan={queue,starts:queue.map(r=>r.at)};
      }
      end(204)
    }catch{end(400)}});
@@ -138,7 +180,7 @@ function main(){
    const s=net.connect('\\\\?\\pipe\\discord-ipc-'+i);let buf=Buffer.alloc(0),opened=false;
    s.on('error',()=>{if(opened)fail((isHu?'Discord kapcsolati hiba.':'Discord connection error.'))});
    s.on('close',()=>{if(opened)fail((isHu?'A Discord bezárult.':'Discord closed.'));else connect(i+1)});
-   s.on('connect',()=>{opened=true;sock=s;deadline=Date.now()+10000;s.write(frame(0,{v:1,client_id:id}))});
+   s.on('connect',()=>{opened=true;sock=s;deadline=performance.now()+10000;s.write(frame(0,{v:1,client_id:id}))});
    s.on('data',chunk=>{
      buf=Buffer.concat([buf,chunk]);
      while(buf.length>=8){
@@ -155,13 +197,10 @@ function main(){
  }
  if(preview)start();else connect(0);
  setInterval(()=>{
-   const now=Date.now();
+   const now=performance.now();
    if(deadline&&now>deadline)fail((isHu?'Discord válaszidő túllépve.':'Discord timed out.'));
-   const expiry=desired?.timestamps?Math.min(seen+75000,desired.timestamps.end*1000+1500):seen+15000;
-   if(now>expiry){desired=null;plan=null}
-   while(plan?.queue?.length&&now>=plan.queue[0].at){
-     desired=plan.queue.shift().card;plan.starts.shift();
-   }
+   if(clock)advance(now);
+   else if(now-seen>15000){desired=null;plan=null}
    if(plan?.next&&now>=plan.starts[0]){
      desired=plan.next;plan.next=null;plan.starts.shift();
    }

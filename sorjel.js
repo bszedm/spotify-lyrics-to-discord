@@ -28,9 +28,10 @@
   document.body.appendChild(btn);
   const selector='.lyrics-lyricsContainer-SyncedLyricsPage .lyrics-lyricsContainer-LyricsLine-active:not(.lyrics-lyricsContainer-LyricsLine-hidden) p:first-of-type';
   let savedUri='',rows=[],checked=0;
-  let forecast=null,upcoming=[];
+  let forecast=null,sheet=[],revision=0,uploaded=-1,delay=0,anchor;
+  const read=r=>typeof r?.text==='string'?r.text.trim():Array.isArray(r?.text)?r.text.map(w=>w?.word||'').join('').trim():'';
   function background(id,pos){
-    forecast=null;upcoming=[];
+    forecast=null;
     if(!id||!Number.isFinite(pos))return '';
     try{
       const store=window.localStorage;
@@ -40,21 +41,22 @@
         const song=JSON.parse(store.getItem('lyrics-plus:local-lyrics')||'{}')?.[id];
         const list=song?.synced?.length?song.synced:song?.karaoke;
         if(Array.isArray(list))rows=list.filter(r=>Number.isFinite(r?.startTime)).sort((a,b)=>a.startTime-b.startTime);
+        const fresh=rows.map(r=>[r.startTime,read(r).slice(0,250),r.endTime]);
+        if(JSON.stringify(fresh)!==JSON.stringify(sheet)){sheet=fresh;revision++}
       }
-      const at=pos+(Number(store.getItem('lyrics-plus:visual:global-delay'))||0)+(Number(store.getItem('lyrics-delay:'+id))||0);
+      delay=(Number(store.getItem('lyrics-plus:visual:global-delay'))||0)+(Number(store.getItem('lyrics-delay:'+id))||0);
+      const at=pos+delay;
       let a=0,b=rows.length;
       while(a<b){const mid=(a+b)>>1;if(rows[mid].startTime<=at)a=mid+1;else b=mid}
       const row=rows[a-1];
-      const read=r=>typeof r?.text==='string'?r.text.trim():Array.isArray(r?.text)?r.text.map(w=>w?.word||'').join('').trim():'';
       const next=rows[a];
-      upcoming=rows.slice(a,a+48).filter(r=>r.startTime-at<=75000).map(r=>[Math.round(r.startTime-at),read(r).slice(0,125)]);
       if(next&&next.startTime-at<=20200){
         const [line,tail]=wrap(read(next));
         forecast={line,tail,starts:rows.slice(a,a+32).map(r=>Math.round(r.startTime-at)).filter(t=>t>0&&t<=20200)};
       }
       if(!row||(row.endTime>row.startTime&&at>=row.endTime))return '';
       return read(row);
-    }catch{return ''}
+    }catch{if(sheet.length){sheet=[];revision++}return ''}
   }
   // Only inspect a rendered active line. Spotify may change its CSS classes.
   const nativeSelector='.SOT5gG00YqnGQ4uR7PwQ > .lyrics-lyricsContent-text, [data-testid="lyrics-line"][aria-current="true"] .lyrics-lyricsContent-text, .lyrics-lyricsContent-active > .lyrics-lyricsContent-text';
@@ -109,7 +111,7 @@
     if(uri&&!item?.uri)return;
     const track=/^spotify:track:[A-Za-z0-9]{22}$/.test(item?.uri);
     const changed=uri&&track&&item.uri!==uri;
-    if(changed){uri=item.uri;meta={};composer=typeof item.metadata?.composer==='string'?item.metadata.composer:'';}
+    if(changed){uri=item.uri;meta={};savedUri='';sheet=[];revision++;delay=0;composer=typeof item.metadata?.composer==='string'?item.metadata.composer:'';}
     let data=null;
     if(uri&&track&&p.isPlaying()){
       const m=item.metadata||{};
@@ -125,18 +127,25 @@
         const timed=background(item.uri,position+1000);
         [line,tail]=wrap(timed||visible);
       }catch{forecast=null}
-      data={...meta,composer,line,tail,position,forecast,duration,upcoming,trackId:item.uri.slice(14)};
+      data={...meta,composer,line,tail,position,forecast,duration,trackId:item.uri.slice(14),delay,revision};
     }
-    const body=JSON.stringify(data);
-    const signature=JSON.stringify(data&&{...data,position:undefined,upcoming:undefined,forecast:forecast&&[forecast.line,forecast.tail,Math.round(data.position+forecast.starts[0])]});
-    if(!clear&&signature===last&&Date.now()-since<1200)return;
+    const signature=JSON.stringify(data&&{...data,position:undefined,forecast:forecast&&[forecast.line,forecast.tail,Math.round(data.position+forecast.starts[0])]});
+    const origin=Date.now()-data?.position;
+    if(!clear&&signature===last&&Date.now()-since<1200&&!(Math.abs(origin-anchor)>500))return;
+    if(data&&uploaded!==revision)data.sheet=sheet;
+    let body=JSON.stringify(data);
+    // Keep metadata and the live line usable even for an oversized local file.
+    if(data?.sheet?.length&&new Blob([body]).size>4194304){
+      data.sheet=[];body=JSON.stringify(data);
+    }
     pending=true;clear=false;
     try{
       const res=await fetch('http://127.0.0.1:38764/'+ '__PAIR__',{
         method:'POST',body,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
         signal:AbortSignal.timeout(2000)});
+      if(res.status===409){uploaded=-1;last='';return}
       if(!res.ok)throw Error();
-      last=signature;since=Date.now();
+      uploaded=data?.revision??-1;anchor=origin;last=signature;since=Date.now();
     }catch{clear=false;await new Promise(resolve=>setTimeout(resolve,3000))}
     finally{pending=false}
   }

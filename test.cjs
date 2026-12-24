@@ -6,7 +6,7 @@ const item={uri:'spotify:track:'+'x'.repeat(22),metadata:{artist_name:'Minta',ti
 let playing=true,txt='Első próbasor',tick,button,ok,payload;
 const Spicetify={Player:{data:{item},isPlaying:()=>playing},PopupModal:{display(){},hide(){}}};
 const document={createElement:()=>({style:{},append:(a,b,c)=>{ok=c;b.value='Szerző'}}),body:{appendChild:b=>button=b},querySelectorAll:()=>[{innerText:txt,getClientRects:()=>[1]}]};
-const windowMock={Spicetify};vm.runInNewContext(fs.readFileSync('sorjel.js','utf8'),{window:windowMock,Spicetify,document,setInterval:f=>tick=f,AbortSignal,fetch:async(url,opt)=>{payload=JSON.parse(opt.body);return {ok:true}}});
+const windowMock={Spicetify};vm.runInNewContext(fs.readFileSync('sorjel.js','utf8'),{window:windowMock,Spicetify,document,setInterval:f=>tick=f,AbortSignal,Blob,fetch:async(url,opt)=>{payload=JSON.parse(opt.body);return {ok:true}}});
 (async()=>{
  await tick();assert.equal(payload.title,'Teszt');button.onclick();await tick();assert.equal(payload,null);button.onclick();ok.onclick();await tick();
  const act=activity(payload);assert.equal(act.state,txt);assert.match(act.assets.large_text,/Szerző/);assert.match(act.assets.large_image,/i\.scdn\.co/);
@@ -32,7 +32,7 @@ const windowMock={Spicetify};vm.runInNewContext(fs.readFileSync('sorjel.js','utf
  windowMock.localStorage={getItem:k=>saved[k],setItem:(k,v)=>saved[k]=v};
  item.uri='spotify:track:'+'z'.repeat(22);
  saved['lyrics-plus:local-lyrics']=JSON.stringify({[item.uri]:{synced:[{startTime:1000,text:'A teszt'},{startTime:82000,text:'B teszt',endTime:85000}]}});
- await tick();assert.equal(payload.line,'B teszt');
+ await tick();assert.equal(payload.line,'B teszt');assert.equal(payload.sheet.length,2);
  Spicetify.Player.getProgress=()=>81000;await tick();assert.equal(payload.line,'B teszt');
  Spicetify.Player.getProgress=()=>78000;await tick();assert.equal(payload.forecast.starts[0],3000);
  assert.equal(payload.forecast.line,'B teszt');
@@ -58,7 +58,7 @@ const windowMock={Spicetify};vm.runInNewContext(fs.readFileSync('sorjel.js','utf
  button.onclick();await tick();assert.equal(payload,null);
  const sock=new EventEmitter(),writes=[];let handler,loop,now=20000;
  sock.write=b=>writes.push(JSON.parse(b.subarray(8)));
- const fake={module:{},process:{argv:['','','123456789012345678'],pid:123},Buffer,console,Date:{now:()=>now},__dirname:'.',setInterval:f=>loop=f};
+ const fake={module:{},process:{argv:['','','123456789012345678'],pid:123},Buffer,console,Date:{now:()=>now},performance:{now:()=>now},__dirname:'.',setInterval:f=>loop=f};
  fake.require=k=>({'node:net':{connect:()=>sock},'node:http':{createServer:f=>{handler=f;return {listen(){},on(){}}}},'node:fs':{readFileSync:()=>'a'.repeat(64)}}[k]||require(k));
  fake.require.main=fake.module;
  vm.runInNewContext(fs.readFileSync('bridge.cjs','utf8'),fake);
@@ -91,10 +91,32 @@ const windowMock={Spicetify};vm.runInNewContext(fs.readFileSync('sorjel.js','utf
  now+=21000;predict();loop();ack();now+=500;txt='Ugrás';post('a'.repeat(64));now+=1600;loop();
  assert.equal(writes.at(-1).args.activity.state,txt);
  ack();now+=22000;
- post('a'.repeat(64),{title:'Háttér',artist:'Teszt',position:10000,duration:180000,line:'Kezdet',upcoming:[[8100,'Teszt A'],[31000,'Teszt B']]});
- loop();ack();now+=9000;loop();assert.equal(writes.at(-1).args.activity.state,'Teszt A');
- ack();now+=23000;loop();assert.equal(writes.at(-1).args.activity.state,'Teszt B');
- ack();now+=44000;loop();assert.equal(writes.at(-1).args.activity,null);
+ const key='a'.repeat(64);
+ const track={title:'Háttér',artist:'Teszt',position:10000,duration:360000,trackId:'c'.repeat(22),revision:5};
+ const sheet=Array.from({length:72},(_,i)=>[i*5000,'Sor '+i]);
+ assert.equal(post(key,track),409);
+ assert.equal(post(key,{...track,sheet}),204);
+ loop();assert.equal(writes.at(-1).args.activity.state,'Sor 2');
+ for(const [delta,line] of [[90000,20],[180000,56],[75000,71]]){
+   ack();now+=delta;loop();assert.equal(writes.at(-1).args.activity.state,'Sor '+line);
+ }
+ ack();now+=5000;loop();assert.equal(writes.at(-1).args.activity,null);
+ ack();now+=22000;post(key,{...track,sheet,position:290000});loop();ack();
+ now+=5000;assert.equal(post(key,{...track,position:5000}),204);loop();
+ assert.equal(writes.at(-1).args.activity.state,'Sor 1');
+ ack();now+=1000;post(key,null);loop();ack();now+=100000;loop();
+ assert.equal(writes.at(-1).args.activity,null);
+ assert.equal(post(key,track),409);
+ post(key,{...track,sheet});loop();ack();now+=1000;
+ post(key,{...track,title:'Másik',trackId:'d'.repeat(22),revision:6,sheet:[]});loop();ack();
+ now+=95000;loop();assert.equal(writes.at(-1).args.activity.details,'Másik');
+ assert.equal(writes.at(-1).args.activity.state,'♪ Teszt');
+ ack();now+=22000;
+ const localFs=vm.runInNewContext('fs',fake);
+ localFs.lstatSync=()=>({isFile:()=>true,size:2048});
+ localFs.readFileSync=()=>sheet.map(([ms,s])=>'['+Math.floor(ms/60000)+':'+String(ms/1000%60).padStart(2,'0')+'.00]LRC '+s).join('\n');
+ post(key,{...track,sheet});loop();ack();now+=275000;loop();
+ assert.equal(writes.at(-1).args.activity.state,'LRC Sor 57');
  console.log('OK: pairing, lyrics, pause, track change, IPC, throttle, LRC, background, timeout');
 })();
 
