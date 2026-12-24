@@ -15,7 +15,17 @@ Sorjel shows the current line of a song on your Discord profile alongside the ti
 
 Open the Spotify profile menu → **Sorjel · Activity type** and choose **Playing**, **Listening** (default) or **Watching**. The check mark indicates your selection. Sorjel remembers it on this device and sends it with the next permitted Discord update. After updating, restart Spotify once if the menu is missing.
 
-Discord decides the order of simultaneous activities. Playing cannot pin Sorjel above games. The time bar may look different or disappear in Playing mode.
+The time bar may look different or disappear in Playing mode.
+
+#### How to show Sorjel first while gaming
+
+If you want Sorjel to be your primary activity, **start Sorjel before launching your game**.
+
+1. Open Discord and Spotify, then play a song.
+2. If Sorjel doesn't start automatically, launch it manually. Wait until it appears on your Discord profile.
+3. Now launch your game.
+
+This order has worked in Playing mode, but Discord controls the order of activities, so Sorjel may not always appear first.
 
 ### When lyrics are missing
 

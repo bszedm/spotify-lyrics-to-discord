@@ -15,7 +15,17 @@ A Sorjel megjeleníti a Discord-profilodon az aktuális dalszövegsort, a szám 
 
 A Spotify profilmenüjében nyisd meg a **Sorjel · Aktivitás típusa** almenüt. Válassz a **Playing** (Játszik), **Listening** (Hallgatja, alapértelmezett) és **Watching** (Nézi) között. A pipa mutatja az aktív választást. A Sorjel ezen a gépen megjegyzi a módot, és a következő engedélyezett Discord-frissítéskor elküldi. Ha frissítés után hiányzik a menü, indítsd újra a Spotifyt.
 
-Az egyidejű aktivitások sorrendjét a Discord határozza meg. A Playing mód nem garantál elsőbbséget a játékokkal szemben. Az időcsík ebben a módban eltérően jelenhet meg vagy elmaradhat.
+Playing módban az időcsík eltérően jelenhet meg vagy elmaradhat.
+
+#### Hogyan jelenhet meg elsőként a Sorjel játék közben?
+
+Ha azt szeretnéd, hogy a Sorjel legyen az elsődleges aktivitásod, **először a Sorjelt indítsd el, és csak utána a játékot**.
+
+1. Nyisd meg a Discordot és a Spotifyt, majd indíts el egy zenét.
+2. Ha a Sorjel nem indul automatikusan, indítsd el kézzel. Várd meg, amíg megjelenik a Discord-profilodon.
+3. Most indítsd el a játékot.
+
+Ez a sorrend Playing módban bevált, de az elsőbbség nem garantált. Az aktivitások sorrendjét a Discord határozza meg.
 
 ### Ha nincs dalszöveg
 
