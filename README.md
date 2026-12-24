@@ -36,7 +36,13 @@ $cli = "$env:LOCALAPPDATA\spicetify\spicetify.exe"
 & $cli apply
 ```
 
-Open **Lyrics Plus → Synced** in Spotify. Save a timed track using the cache button and check for **Lyrics cached**. If synced lines are unavailable for a song, try a different track. No Spotify token is required by Sorjel.
+Open **Lyrics Plus → Synced** in Spotify. Wait for timed lines to load. After saving, the cache button should show **Lyrics cached** on hover. No Spotify token is required by Sorjel.
+
+### Automatic Lyrics Plus cache
+
+Leave Lyrics Plus open while listening. You can minimize Spotify. Sorjel uses the built-in Lyrics Plus save function when timed lyrics for the current song load. Existing entries are skipped. The cache uses local disk space and survives restarts. On later plays the saved track can work without opening the lyrics view. Sorjel cannot cache lyrics that Lyrics Plus never loaded.
+
+The Spotify profile menu has a **Sorjel · Auto-save lyrics** toggle. It defaults to on independently of Discord sharing. Turn it off before deleting entries in Lyrics Plus to prevent saving them again on later plays. If local storage fills up, clear unwanted entries manually. Only save content you may store and share. Compatibility depends on your Lyrics Plus version.
 
 ### Alternative · Install from source
 
@@ -54,7 +60,7 @@ Skip this section if you used the EXE. Run `Package.cmd` from the source folder 
 Keep Spotify running. You can minimize it without keeping the lyrics page open if either of these sources is available:
 
 1. **Your own timed files.** Press Win+R and open `%LOCALAPPDATA%\Sorjel\Lyrics` after installing the EXE. For a source install, create `Lyrics` beside `bridge.cjs`. Save a UTF-8 file of up to 512 KiB as `Artist - Title.lrc` or `<Spotify track ID>.lrc` (22 characters). Replace invalid Windows filename characters with underscores. A matching track ID takes precedence. Timestamps use `[mm:ss.xx]`. Back up your files before removing the installation folder.
-2. **Lyrics Plus.** Save the timed lyrics once per track (look for “Lyrics cached”). Without either local source, keep a synced lyrics view open for live lines. Otherwise Sorjel shows the available track information.
+2. **Lyrics Plus.** Timed lyrics are saved automatically when loaded. Without either local source, keep a synced lyrics view open for live lines. Otherwise Sorjel shows the available track information.
 
 Sorjel loads all timed lines of the current track into local memory. Its independent clock uses the last known playback position and corrects it when Spotify reports a seek or progress. With a known duration the card can stay active until the track ends without another update. With no timing data the timeout is 15 seconds. If a pause or skip never reaches the bridge, the old track can remain visible until its expected end. A new track requires a fresh Spotify event. Keep Spotify running. Only the current displayed text goes to Discord. The bridge budgets five updates per 20.2 seconds, so fast lines can be skipped.
 

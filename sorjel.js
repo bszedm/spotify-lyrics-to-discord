@@ -100,10 +100,59 @@
     };
     box.append(label,input,ok);Spicetify.PopupModal.display({title:'Sorjel · Discord',content:box});
   };
+  // Use the mounted Lyrics Plus instance's native save method. Never click
+  // the toggle button: on an already saved song that would delete the entry.
+  let cacheTrack='',cacheDone=false,cacheNext=0,cacheMenu=null,cacheWarned=false;
+  function autoCache(id){
+    if(cacheTrack!==id){cacheTrack=id;cacheDone=false;cacheNext=0}
+    if(Date.now()<cacheNext)return;
+    cacheNext=Date.now()+750;
+    try{
+      const store=window.localStorage;
+      if(!store)return;
+      const enabled=store.getItem('sorjel.autoCache')!=='off';
+      if(!cacheMenu&&window.Spicetify?.Menu?.Item){
+        cacheMenu=new Spicetify.Menu.Item(isHu?'Sorjel · Automatikus dalszövegmentés':'Sorjel · Auto-save lyrics',enabled,self=>{
+          const next=store.getItem('sorjel.autoCache')==='off';
+          store.setItem('sorjel.autoCache',next?'on':'off');
+          self.setState(next);
+        });
+        cacheMenu.register();
+      }
+      if(!enabled||cacheDone||!/^spotify:track:[A-Za-z0-9]{22}$/.test(id))return;
+      for(const root of document.querySelectorAll('.lyrics-lyricsContainer-LyricsContainer')){
+        const key=Object.keys(root).find(k=>k.startsWith('__reactFiber$')||k.startsWith('__reactInternalInstance$'));
+        let fiber=key&&root[key];
+        for(let i=0;fiber&&i<64;i++,fiber=fiber.return){
+          const owner=fiber.stateNode;
+          if(typeof owner?.saveLocalLyrics!=='function'||typeof owner.lyricsSaved!=='function')continue;
+          const state=owner.state;
+          if(owner.currentTrackUri!==id||state?.uri!==id||state.loading||state.isLoading)break;
+          if(state.isCached||owner.lyricsSaved(id)){cacheDone=true;return}
+          const {synced,karaoke,unsynced}=state;
+          const timed=list=>Array.isArray(list)&&list.some(r=>Number.isFinite(r?.startTime)&&read(r));
+          if(!timed(synced)&&!timed(karaoke))break;
+          if(Spicetify.Player.data?.item?.uri!==id)return;
+          owner.saveLocalLyrics(id,{synced,unsynced,karaoke,genius:null});
+          cacheDone=true;
+          checked=0;
+          savedUri='';
+          return;
+        }
+      }
+    }catch(error){
+      cacheNext=Date.now()+10000;
+      if(error?.name==='QuotaExceededError'&&!cacheWarned){
+        cacheWarned=true;
+        Spicetify.showNotification?.(isHu?'Sorjel: megtelt a Lyrics Plus helyi tárhelye.':'Sorjel: Lyrics Plus storage is full.',true);
+      }
+    }
+  }
   let bound=null;
   async function tick(){
-    if(pending||(!uri&&!clear))return;
     const p=window.Spicetify?.Player, item=p?.data?.item;
+    autoCache(item?.uri);
+    if(pending||(!uri&&!clear))return;
     if(p?.addEventListener&&p!==bound){
       bound=p;
       for(const event of ['songchange','onplaypause','onprogress'])p.addEventListener(event,tick);

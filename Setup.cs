@@ -50,7 +50,7 @@ class Setup : Form {
    if(File.Exists(saved)&&new FileInfo(saved).Length<64){
      string value=File.ReadAllText(saved).Trim();if(Regex.IsMatch(value,"^[0-9]{17,20}$"))id.Text=value;
    }
-   log.Text=L("Enter your numeric Application ID only. No tokens or passwords.","Csak a számsor kell. Ne adj meg tokent vagy jelszót.");
+   log.Text=L("Enter your numeric Application ID. Lyrics Plus auto-save is enabled by default.","Csak az Application ID számsora kell. A Lyrics Plus automatikus mentése alapból be van kapcsolva.");
    FormClosing+=(s,e)=>e.Cancel=busy;
    install.Click+=async(s,e)=>{
      string key=id.Text.Trim();bool run=auto.Checked;

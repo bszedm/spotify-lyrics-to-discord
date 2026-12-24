@@ -36,7 +36,13 @@ $cli = "$env:LOCALAPPDATA\spicetify\spicetify.exe"
 & $cli apply
 ```
 
-Spotifyban nyisd meg a **Lyrics Plus → Synced** nézetet. Kattints a gyorsítótár gombjára. A mentést a **Lyrics cached** üzenet jelzi. Ha egy dalhoz nincs időzített szöveg, próbálj ki másik számot. A Sorjel nem kér Spotify-tokent.
+Spotifyban nyisd meg a **Lyrics Plus → Synced** nézetet. Várd meg az időzített sorokat. Mentés után a gyorsítótár gombjára mutatva a **Lyrics cached** felirat látszik. A Sorjel nem kér Spotify-tokent.
+
+### Automatikus mentés a Lyrics Plusban
+
+Hallgatás közben hagyd nyitva a Lyrics Plust. A Spotifyt leteheted a tálcára. Amint az aktuális dal időzített szövege betöltődik, a Sorjel a Lyrics Plus saját mentési funkciójával elmenti. A meglévő mentéseket kihagyja. A gyorsítótár helyet foglal a gépen, és újraindítás után is megmarad. A mentett szám következő lejátszásakor már nem kell megnyitni a nézetet. Ha a Lyrics Plus egyáltalán nem töltötte be a szöveget, a Sorjel sem tudja elmenteni.
+
+A Spotify profilmenüjében a **Sorjel · Automatikus dalszövegmentés** kapcsoló alapból be van kapcsolva, a Discord-megosztástól függetlenül. Ha végleg törölnél egy bejegyzést, előbb kapcsold ki az automatikus mentést. Ha a helyi tárhely megtelik, töröld a felesleges bejegyzéseket a Lyrics Plusban. Csak olyan tartalmat ments, amelyet tárolhatsz és megoszthatsz. A működés a Lyrics Plus verziójától függ.
 
 ### Másik lehetőség · Telepítés forrásból
 
@@ -54,7 +60,7 @@ Ha az EXE-t használtad, ezt a részt kihagyhatod. Saját telepítőt a forrásm
 A Spotify maradjon elindítva. Ha az alábbi két forrás valamelyike elérhető, a tálcára teheted, és a dalszövegnézetet sem kell nyitva hagynod.
 
 1. **Saját időzített fájlok.** Az EXE telepítése után a Win+R billentyűkkel nyisd meg a `%LOCALAPPDATA%\Sorjel\Lyrics` mappát. Forrásból futtatva a `bridge.cjs` mellett hozz létre egy `Lyrics` mappát. A legfeljebb 512 KiB méretű UTF-8 fájl neve legyen `Előadó - Cím.lrc` vagy `<Spotify-számazonosító>.lrc` (22 karakteres azonosító). A tiltott fájlnévkarakterek helyére írj aláhúzást. Az azonosítóval egyező fájl elsőbbséget élvez. Az időbélyeg formátuma `[mm:ss.xx]`. A telepítési mappa törlése előtt mentsd el a saját fájljaidat.
-2. **Lyrics Plus.** Mentsd az időzített szöveget számonként egyszer. A sikeres mentést a „Lyrics cached” üzenet jelzi. Helyi forrás hiányában az élő sorokhoz nyitott szinkronizált nézet kell. Enélkül a Sorjel az elérhető daladatokat mutatja.
+2. **Lyrics Plus.** A betöltött időzített szöveget a Sorjel automatikusan elmenti. Helyi forrás hiányában az élő sorokhoz nyitott szinkronizált nézet kell. Enélkül a Sorjel az elérhető daladatokat mutatja.
 
 A Sorjel a teljes aktuális szám mentett, időzített sorait a helyi memóriába tölti. A saját órája az utolsó ismert lejátszási helyzettől halad, és új Spotify-adat vagy tekerés után korrigál. Ha ismert a szám hossza, a kártya újabb jel nélkül is megmaradhat a dal végéig. Időadatok nélkül a várakozás 15 másodperc. Ha a szünet vagy a számváltás jelzése nem érkezik meg, a régi szám a várt befejezésig látszódhat. A következő dalhoz új Spotify-jelzés kell. A Spotify maradjon elindítva. A szövegből csak az aktuálisan megjelenített rész jut el a Discordhoz. A híd 20,2 másodpercenként öt frissítést enged, így gyors részeknél sorok kimaradhatnak.
 
