@@ -11,7 +11,32 @@ Sorjel shows the current line of a song on your Discord profile alongside the ti
 | Switch tracks | Follows the next track until you select **Stop** |
 | Pause playback | Requests removal of the activity within the update budget |
 
-### First run
+### Windows x64 installer
+
+**[Download Sorjel-Setup.exe](https://github.com/bszedm/spotify-lyrics-to-discord/releases/latest/download/Sorjel-Setup.exe)** · [Releases and SHA-256](https://github.com/bszedm/spotify-lyrics-to-discord/releases/latest)
+
+1. Run the installer as your regular Windows user. It needs internet access and .NET Framework 4.8. The EXE is unsigned. Compare `Get-FileHash .\Sorjel-Setup.exe` with the published checksum before running it.
+2. Follow the link to the [Discord Developer Portal](https://discord.com/developers/applications). Choose **New Application**, enter a name, then copy **General Information → Application ID**. Paste only the numeric ID. No password, bot token or client secret is needed.
+3. Choose whether to start at login and click **Install / Update**. Setup tries WinGet for missing desktop clients. If that fails, install [Spotify desktop](https://www.spotify.com/download/windows/) and [Discord](https://discord.com/download), sign in and retry. Open Spotify once before setup. Use the regular desktop build.
+4. Setup downloads a private Node.js runtime and, if absent, Spicetify. It verifies both downloads, enables Lyrics Plus and Sorjel, applies the changes and starts the watcher. Spotify may restart. Enable activity sharing in Discord. Sharing continues until you select **Sorjel · Stop**.
+
+To update, rerun the EXE. If migrating from a ZIP, close the old SorjelAuto.exe and its bridge first. Setup can reuse the ID from the old startup shortcut. To uninstall, run `%LOCALAPPDATA%\Sorjel\Start.cmd` and choose **4**. Remove the remaining Sorjel folder after the watcher exits. Shared dependencies and Lyrics Plus are left in place.
+
+### Enable Lyrics Plus manually
+
+[Lyrics Plus ships with Spicetify](https://spicetify.app/docs/customization/custom-apps). If the sidebar entry is missing, install [Spicetify CLI](https://spicetify.app/docs/getting-started/) first. Open PowerShell as your regular user. On a fresh installation only, run `& "$env:LOCALAPPDATA\spicetify\spicetify.exe" backup` before the following commands.
+
+```powershell
+$cli = "$env:LOCALAPPDATA\spicetify\spicetify.exe"
+& $cli config custom_apps lyrics-plus
+& $cli apply
+```
+
+Open **Lyrics Plus → Synced** in Spotify. Save a timed track using the cache button and check for **Lyrics cached**. If synced lines are unavailable for a song, try a different track. No Spotify token is required by Sorjel.
+
+### Alternative · Install from source
+
+Skip this section if you used the EXE. Run `Package.cmd` from the source folder to build the installer yourself.
 
 1. Install [Node.js 22+](https://nodejs.org/) and the desktop apps for [Discord](https://discord.com/download) and [Spotify](https://www.spotify.com/download/windows/). Use [Spicetify](https://spicetify.app/) with Lyrics Plus enabled. The installer expects the default Windows Spicetify folders.
 2. Extract the ZIP to a writable folder. Run **Start.cmd → 1** without administrator rights. This installs the extension, restarts Spotify and opens a local preview. The launcher and extension use Hungarian for Hungarian locales and English otherwise.

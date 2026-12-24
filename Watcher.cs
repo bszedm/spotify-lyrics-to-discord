@@ -20,7 +20,8 @@ class Watcher {
    using(var gate=new Mutex(true,@"Local\Sorjel.AutoStart",out first)){
      if(!first)return;
      Process child=null;
-     string node=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\nodejs\node.exe");
+     string node=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"node.exe");
+     if(!File.Exists(node))node=Environment.ExpandEnvironmentVariables(@"%ProgramFiles%\nodejs\node.exe");
      if(!File.Exists(node))return;
      for(;;Thread.Sleep(3000)){
        try{

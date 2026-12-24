@@ -11,7 +11,32 @@ A Sorjel megjeleníti a Discord-profilodon az aktuális dalszövegsort, a szám 
 | Számot váltasz | A következő zenét is megosztja a **Leállítás** gomb megnyomásáig |
 | Szünetelteted a zenét | A következő engedélyezett frissítéskor törli az aktivitást |
 
-### Első indítás
+### Windows x64 telepítő
+
+**[Sorjel-Setup.exe letöltése](https://github.com/bszedm/spotify-lyrics-to-discord/releases/latest/download/Sorjel-Setup.exe)** · [Kiadások és SHA-256](https://github.com/bszedm/spotify-lyrics-to-discord/releases/latest)
+
+1. Normál felhasználóként indítsd el a telepítőt. Internetkapcsolat és .NET Framework 4.8 kell hozzá. Az EXE nincs digitálisan aláírva. Indítás előtt hasonlítsd össze a `Get-FileHash .\Sorjel-Setup.exe` eredményét a kiadás ellenőrzőösszegével.
+2. A [Discord Developer Portalon](https://discord.com/developers/applications) válaszd a **New Application** lehetőséget, adj meg egy nevet, majd másold ki a **General Information → Application ID** számsort. Csak ezt illeszd be. Jelszó, bottoken vagy titkos kulcs nem kell.
+3. Válaszd ki, induljon-e a Sorjel a Windowszal, majd kattints a **Telepítés / frissítés** gombra. A hiányzó asztali klienseket a telepítő a WinGet segítségével próbálja telepíteni. Ha ez nem sikerül, telepítsd az [asztali Spotifyt](https://www.spotify.com/download/windows/) és a [Discordot](https://discord.com/download), jelentkezz be, majd próbáld újra. A Spotify normál asztali verzióját használd, és legalább egyszer nyisd meg.
+4. A telepítő letölti a saját Node.js futtatókörnyezetét, szükség esetén a Spicetifyt is. Ellenőrzi a letöltéseket, engedélyezi a Lyrics Plust és a Sorjelt, alkalmazza a változásokat, majd elindítja a figyelőt. A Spotify újraindulhat. A Discordban engedélyezd az aktivitás megjelenítését. A megosztás a **Sorjel · Leállítás** gombbal kapcsolható ki.
+
+Frissítéshez indítsd el újra az EXE-t. Ha ZIP-ről váltasz, előtte zárd be a régi SorjelAuto.exe folyamatot és a hidat. A telepítő a régi indítóparancsikon alapján átveheti az Application ID-t. Eltávolításhoz indítsd el a `%LOCALAPPDATA%\Sorjel\Start.cmd` fájlt, és válaszd a **4-es** pontot. A figyelő leállása után törölheted a megmaradt Sorjel mappát. A közös programok és a Lyrics Plus megmaradnak.
+
+### A Lyrics Plus kézi engedélyezése
+
+[A Lyrics Plus a Spicetify része](https://spicetify.app/docs/customization/custom-apps). Ha hiányzik az oldalsávról, először telepítsd a [Spicetify CLI-t](https://spicetify.app/docs/getting-started/). Nyiss egy PowerShell-ablakot normál felhasználóként. Csak legelső telepítéskor futtasd előbb az `& "$env:LOCALAPPDATA\spicetify\spicetify.exe" backup` parancsot.
+
+```powershell
+$cli = "$env:LOCALAPPDATA\spicetify\spicetify.exe"
+& $cli config custom_apps lyrics-plus
+& $cli apply
+```
+
+Spotifyban nyisd meg a **Lyrics Plus → Synced** nézetet. Kattints a gyorsítótár gombjára. A mentést a **Lyrics cached** üzenet jelzi. Ha egy dalhoz nincs időzített szöveg, próbálj ki másik számot. A Sorjel nem kér Spotify-tokent.
+
+### Másik lehetőség · Telepítés forrásból
+
+Ha az EXE-t használtad, ezt a részt kihagyhatod. Saját telepítőt a forrásmappában lévő `Package.cmd` futtatásával készíthetsz.
 
 1. Telepítsd a [Node.js 22 vagy újabb verzióját](https://nodejs.org/), az asztali [Discordot](https://discord.com/download) és a [Spotifyt](https://www.spotify.com/download/windows/). A [Spicetifyban](https://spicetify.app/) engedélyezd a Lyrics Plust. A telepítő az alapértelmezett Windows-mappákat használja.
 2. Csomagold ki a ZIP-et egy írható mappába. Indítsd el a **Start.cmd** fájlt rendszergazdai jogok nélkül, és válaszd az **1-es** pontot. Települ a bővítmény, újraindul a Spotify és megnyílik a helyi előnézet. A kezelőfelület magyar nyelvi beállítás esetén magyar, egyébként angol.
