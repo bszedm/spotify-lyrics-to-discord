@@ -51,7 +51,12 @@ Skip this section if you used the EXE. Run `Package.cmd` from the source folder 
 
 ### Background mode
 
-Save the timed lyrics in Lyrics Plus once per track (look for “Lyrics cached”). Unsaved songs need the synced view open. The bridge looks up to 20.2 seconds ahead and budgets five updates per window. Fast lines may be skipped. A one-second lead compensates for display latency.
+Keep Spotify running. You can minimize it without keeping the lyrics page open if either of these sources is available:
+
+1. **Your own timed files.** Press Win+R and open `%LOCALAPPDATA%\Sorjel\Lyrics` after installing the EXE. For a source install, create `Lyrics` beside `bridge.cjs`. Save a UTF-8 file of up to 512 KiB as `Artist - Title.lrc` or `<Spotify track ID>.lrc` (22 characters). Replace invalid Windows filename characters with underscores. A matching track ID takes precedence. Timestamps use `[mm:ss.xx]`. Back up your files before removing the installation folder.
+2. **Lyrics Plus.** Save the timed lyrics once per track (look for “Lyrics cached”). Without either local source, keep a synced lyrics view open for live lines. Otherwise Sorjel shows the available track information.
+
+The local bridge can buffer up to 48 upcoming lines covering at most 75 seconds. It handles playback events and reschedules after a seek or track change. If Spotify stops sending updates, the card expires after at most 75 seconds with timing data or 15 seconds without it. Explicit pauses clear the card at the next available update. The bridge allows five updates per 20.2 seconds, so fast lines may be skipped.
 
 For optional automatic startup, run **Build.cmd** with the Windows .NET Framework 4.x C# compiler installed. Put a shortcut to **SorjelAuto.exe** in **Win+R → shell:startup** named **Sorjel Auto**. Start the shortcut once. The watcher runs the bridge while Spotify and Discord are open. It expects Node in the default Program Files folder. Avoid running two bridges.
 

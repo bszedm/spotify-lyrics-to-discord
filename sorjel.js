@@ -28,9 +28,9 @@
   document.body.appendChild(btn);
   const selector='.lyrics-lyricsContainer-SyncedLyricsPage .lyrics-lyricsContainer-LyricsLine-active:not(.lyrics-lyricsContainer-LyricsLine-hidden) p:first-of-type';
   let savedUri='',rows=[],checked=0;
-  let forecast=null;
+  let forecast=null,upcoming=[];
   function background(id,pos){
-    forecast=null;
+    forecast=null;upcoming=[];
     if(!id||!Number.isFinite(pos))return '';
     try{
       const store=window.localStorage;
@@ -47,6 +47,7 @@
       const row=rows[a-1];
       const read=r=>typeof r?.text==='string'?r.text.trim():Array.isArray(r?.text)?r.text.map(w=>w?.word||'').join('').trim():'';
       const next=rows[a];
+      upcoming=rows.slice(a,a+48).filter(r=>r.startTime-at<=75000).map(r=>[Math.round(r.startTime-at),read(r).slice(0,125)]);
       if(next&&next.startTime-at<=20200){
         const [line,tail]=wrap(read(next));
         forecast={line,tail,starts:rows.slice(a,a+32).map(r=>Math.round(r.startTime-at)).filter(t=>t>0&&t<=20200)};
@@ -97,9 +98,15 @@
     };
     box.append(label,input,ok);Spicetify.PopupModal.display({title:'Sorjel · Discord',content:box});
   };
-  setInterval(async()=>{
+  let bound=null;
+  async function tick(){
     if(pending||(!uri&&!clear))return;
     const p=window.Spicetify?.Player, item=p?.data?.item;
+    if(p?.addEventListener&&p!==bound){
+      bound=p;
+      for(const event of ['songchange','onplaypause','onprogress'])p.addEventListener(event,tick);
+    }
+    if(uri&&!item?.uri)return;
     const track=/^spotify:track:[A-Za-z0-9]{22}$/.test(item?.uri);
     const changed=uri&&track&&item.uri!==uri;
     if(changed){uri=item.uri;meta={};composer=typeof item.metadata?.composer==='string'?item.metadata.composer:'';}
@@ -118,10 +125,10 @@
         const timed=background(item.uri,position+1000);
         [line,tail]=wrap(timed||visible);
       }catch{forecast=null}
-      data={...meta,composer,line,tail,position,forecast,duration};
+      data={...meta,composer,line,tail,position,forecast,duration,upcoming,trackId:item.uri.slice(14)};
     }
     const body=JSON.stringify(data);
-    const signature=JSON.stringify(data&&{...data,position:undefined,forecast:forecast&&[forecast.line,forecast.tail,Math.round(data.position+forecast.starts[0])]});
+    const signature=JSON.stringify(data&&{...data,position:undefined,upcoming:undefined,forecast:forecast&&[forecast.line,forecast.tail,Math.round(data.position+forecast.starts[0])]});
     if(!clear&&signature===last&&Date.now()-since<1200)return;
     pending=true;clear=false;
     try{
@@ -132,6 +139,8 @@
       last=signature;since=Date.now();
     }catch{clear=false;await new Promise(resolve=>setTimeout(resolve,3000))}
     finally{pending=false}
-  },100);
+  }
+  setInterval(tick,100);
+  document.addEventListener?.('visibilitychange',tick);
 })();
 

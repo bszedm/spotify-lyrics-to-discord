@@ -47,6 +47,46 @@ function eligible(now,recent,starts,urgent=false){
  }
  return longer<5-recent.length;
 }
+function parseLrc(text){
+ const result=[],offset=Number(text.match(/\[offset:([+-]?\d+)\]/i)?.[1]||0);
+ for(const row of text.split(/\r?\n/)){
+   const pattern=/\[(\d{1,3}):([0-5]\d)(?:[.:](\d{1,3}))?\]/g;
+   const words=clean(row.replace(pattern,''));
+   for(const [,m,s,f=''] of row.matchAll(pattern)){
+     result.push([(Number(m)*60+Number(s))*1000+Number(f.padEnd(3,'0'))-offset,words]);
+   }
+ }
+ return result.sort((a,b)=>a[0]-b[0]);
+}
+let localKey='',checkedAt=0,localRows=[];
+function localTimeline(data,now){
+ if(!/^[a-zA-Z0-9]{22}$/.test(data.trackId)||!Number.isFinite(data.position))return;
+ const name=clean(data.artist+' - '+data.title).replace(/[<>:"/\\|?*]/g,'_');
+ const key=data.trackId+name;
+ if(key!==localKey||now-checkedAt>5000){
+   localKey=key;checkedAt=now;localRows=[];
+   for(const base of [data.trackId,name]){
+     try{
+       const file=__dirname+'/Lyrics/'+base+'.lrc';
+       const stat=fs.lstatSync(file);
+       if(!stat.isFile()||stat.size>524288)continue;
+       localRows=parseLrc(fs.readFileSync(file,'utf8'));
+       if(localRows.length)break;
+     }catch{}
+   }
+ }
+ if(!localRows.length)return;
+ const t=data.position+1000;
+ data.line=localRows.findLast(r=>r[0]<=t)?.[1]||'';data.tail='';
+ data.upcoming=localRows.filter(r=>r[0]>t&&r[0]<=t+75000).slice(0,48).map(r=>[r[0]-t,r[1]]);
+ data.forecast=null;
+}
+function splitRow(text){
+ const str=clean(text);
+ if(str.length<=29)return {line:str,tail:''};
+ const i=str.lastIndexOf(' ',29);
+ return i>0?{line:str.slice(0,i),tail:str.slice(i+1)}:{line:str,tail:''};
+}
 function main(){
  const id=process.argv[2]||'',preview=id==='0';
  if(!preview&&!/^\d{17,20}$/.test(id))throw Error((isHu?'Érvénytelen Application ID':'Invalid Application ID'));
@@ -59,10 +99,15 @@ function main(){
    const end=n=>{res.writeHead(n,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Private-Network':'true','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'});res.end()};
    if(req.headers.host!=='127.0.0.1:38764'||req.url!=='/'+pair)return end(403);
    if(req.method==='OPTIONS')return end(204);
-   if(req.method!=='POST'||!(Number(req.headers['content-length'])<=8192))return end(400);
+   if(req.method!=='POST'||!(Number(req.headers['content-length'])<=65536))return end(400);
    let body='';req.setEncoding('utf8');req.on('data',s=>body+=s);
    req.on('end',()=>{try{
-     const data=JSON.parse(body),update=activity(data);
+     const data=JSON.parse(body);
+     if(data){
+       localTimeline(data,Date.now());
+       if(!data.tail)Object.assign(data,splitRow(data.line));
+     }
+     const update=activity(data);
      if(update?.timestamps&&desired?.timestamps&&update.details===desired.details&&
         Math.abs(update.timestamps.start-desired.timestamps.start)<=1&&
         Math.abs(update.timestamps.end-desired.timestamps.end)<=1)update.timestamps=desired.timestamps;
@@ -73,6 +118,11 @@ function main(){
        const next=activity({...data,line:f.line,tail:f.tail});
        next.timestamps=update.timestamps;
        plan={starts:f.starts.map(t=>seen+t),next};
+     }
+     if(update&&Array.isArray(data.upcoming)&&data.upcoming.length){
+       const queue=data.upcoming.slice(0,48).filter(r=>Array.isArray(r)&&Number.isFinite(r[0])&&r[0]>0&&r[0]<=75000&&typeof r[1]==='string')
+         .map(([dt,text])=>({at:seen+dt,card:{...activity({...data,...splitRow(text)}),timestamps:update.timestamps}}));
+       if(queue.length)plan={queue,starts:queue.map(r=>r.at)};
      }
      end(204)
    }catch{end(400)}});
@@ -107,7 +157,11 @@ function main(){
  setInterval(()=>{
    const now=Date.now();
    if(deadline&&now>deadline)fail((isHu?'Discord válaszidő túllépve.':'Discord timed out.'));
-   if(now-seen>5500){desired=null;plan=null}
+   const expiry=desired?.timestamps?Math.min(seen+75000,desired.timestamps.end*1000+1500):seen+15000;
+   if(now>expiry){desired=null;plan=null}
+   while(plan?.queue?.length&&now>=plan.queue[0].at){
+     desired=plan.queue.shift().card;plan.starts.shift();
+   }
    if(plan?.next&&now>=plan.starts[0]){
      desired=plan.next;plan.next=null;plan.starts.shift();
    }
@@ -124,5 +178,5 @@ function main(){
    sock.write(frame(1,{cmd:'SET_ACTIVITY',args:{pid:process.pid,activity:desired},nonce}));
  },40);
 }
-module.exports={activity,frame,eligible};
+module.exports={activity,frame,eligible,parseLrc};
 if(require.main===module)main();

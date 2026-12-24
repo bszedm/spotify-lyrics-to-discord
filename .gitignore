@@ -8,4 +8,6 @@ auto.off
 node_modules/
 .vscode/
 .DS_Store
+Lyrics/
+*.lrc
 Thumbs.db

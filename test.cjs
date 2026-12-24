@@ -1,6 +1,7 @@
 process.chdir(__dirname);
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),{EventEmitter}=require('node:events');
-const {activity,frame}=require('./bridge.cjs');
+const {activity,frame,parseLrc}=require('./bridge.cjs');
+assert.deepEqual(parseLrc('[00:01.20][00:04.040]Teszt'),[[1200,'Teszt'],[4040,'Teszt']]);
 const item={uri:'spotify:track:'+'x'.repeat(22),metadata:{artist_name:'Minta',title:'Teszt',image_url:'spotify:image:'+'f'.repeat(40)}};
 let playing=true,txt='Első próbasor',tick,button,ok,payload;
 const Spicetify={Player:{data:{item},isPlaying:()=>playing},PopupModal:{display(){},hide(){}}};
@@ -71,8 +72,9 @@ const windowMock={Spicetify};vm.runInNewContext(fs.readFileSync('sorjel.js','utf
  loop();assert.equal(writes[1].args.activity.state,txt);
  sock.emit('data',frame(1,{nonce:writes[1].nonce}));now+=1000;txt='Új sor';post('a'.repeat(64));loop();assert.equal(writes.length,2);
  now+=500;loop();assert.equal(writes[2].args.activity.state,txt);
- sock.emit('data',frame(1,{nonce:writes[2].nonce}));now+=6000;loop();assert.equal(writes[3].args.activity,null);
- const times=[20000,21500,27500];
+ sock.emit('data',frame(1,{nonce:writes[2].nonce}));now+=6000;loop();assert.equal(writes.length,3);
+ now+=10000;loop();assert.equal(writes[3].args.activity,null);
+ const times=[20000,21500,37500];
  for(let i=0;i<1200;i++){
    sock.emit('data',frame(1,{nonce:writes.at(-1).nonce}));
    now+=100;txt='Teszt '+i;post('a'.repeat(64));const n=writes.length;loop();
@@ -88,6 +90,11 @@ const windowMock={Spicetify};vm.runInNewContext(fs.readFileSync('sorjel.js','utf
  assert.equal(writes.at(-1).args.activity,null);
  now+=21000;predict();loop();ack();now+=500;txt='Ugrás';post('a'.repeat(64));now+=1600;loop();
  assert.equal(writes.at(-1).args.activity.state,txt);
- console.log('OK: consent, lyrics, pause, track change, pairing, simulated IPC, throttle, timeout');
+ ack();now+=22000;
+ post('a'.repeat(64),{title:'Háttér',artist:'Teszt',position:10000,duration:180000,line:'Kezdet',upcoming:[[8100,'Teszt A'],[31000,'Teszt B']]});
+ loop();ack();now+=9000;loop();assert.equal(writes.at(-1).args.activity.state,'Teszt A');
+ ack();now+=23000;loop();assert.equal(writes.at(-1).args.activity.state,'Teszt B');
+ ack();now+=44000;loop();assert.equal(writes.at(-1).args.activity,null);
+ console.log('OK: pairing, lyrics, pause, track change, IPC, throttle, LRC, background, timeout');
 })();
 

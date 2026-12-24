@@ -51,7 +51,12 @@ Ha az EXE-t használtad, ezt a részt kihagyhatod. Saját telepítőt a forrásm
 
 ### Háttérben futtatás
 
-A Lyrics Plusban számonként egyszer mentsd az időzített szöveget. A sikeres mentést a „Lyrics cached” üzenet jelzi. Mentés nélkül a szinkronizált nézetnek nyitva kell maradnia. A híd legfeljebb 20,2 másodpercre tervez előre, és ennyi idő alatt öt frissítést enged. Gyors részeknél sorok maradhatnak ki. A kijelzés késését egy másodperc előnnyel kompenzálja.
+A Spotify maradjon elindítva. Ha az alábbi két forrás valamelyike elérhető, a tálcára teheted, és a dalszövegnézetet sem kell nyitva hagynod.
+
+1. **Saját időzített fájlok.** Az EXE telepítése után a Win+R billentyűkkel nyisd meg a `%LOCALAPPDATA%\Sorjel\Lyrics` mappát. Forrásból futtatva a `bridge.cjs` mellett hozz létre egy `Lyrics` mappát. A legfeljebb 512 KiB méretű UTF-8 fájl neve legyen `Előadó - Cím.lrc` vagy `<Spotify-számazonosító>.lrc` (22 karakteres azonosító). A tiltott fájlnévkarakterek helyére írj aláhúzást. Az azonosítóval egyező fájl elsőbbséget élvez. Az időbélyeg formátuma `[mm:ss.xx]`. A telepítési mappa törlése előtt mentsd el a saját fájljaidat.
+2. **Lyrics Plus.** Mentsd az időzített szöveget számonként egyszer. A sikeres mentést a „Lyrics cached” üzenet jelzi. Helyi forrás hiányában az élő sorokhoz nyitott szinkronizált nézet kell. Enélkül a Sorjel az elérhető daladatokat mutatja.
+
+A helyi híd legfeljebb 48 sort tárol előre 75 másodpercre. Figyeli a lejátszási eseményeket, tekerés és számváltás után újratervez. Ha nem kap frissítést, időadatokkal legfeljebb 75, nélkülük 15 másodperc után kezdeményezi a kártya törlését. Szüneteltetéskor a következő engedélyezett frissítésnél törli az aktivitást. A híd 20,2 másodpercenként öt frissítést enged, így gyors részeknél sorok kimaradhatnak.
 
 Az opcionális automatikus induláshoz futtasd a **Build.cmd** fájlt. Ehhez a Windows .NET Framework 4.x C# fordítója kell. A **Win+R → shell:startup** mappában hozz létre **Sorjel Auto** nevű parancsikont a **SorjelAuto.exe** fájlhoz. Indítsd el egyszer a parancsikont. A figyelő akkor futtatja a hidat, amikor a Spotify és a Discord is nyitva van. A Node.js-t az alapértelmezett Program Files mappában keresi. Egyszerre egy hidat futtass.
 

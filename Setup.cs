@@ -89,6 +89,7 @@ class Setup : Form {
  }
  static void WritePayload(string dir){
    Directory.CreateDirectory(dir);
+   Directory.CreateDirectory(Join(dir,"Lyrics"));
    foreach(string f in new[]{"SorjelAuto.exe","bridge.cjs","sorjel.js","start.cjs","Start.cmd","README.md","README.hu.md"}){
      using(var data=Assembly.GetExecutingAssembly().GetManifestResourceStream(f))
      using(var output=File.Create(Join(dir,f)))data.CopyTo(output);
