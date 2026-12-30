@@ -124,10 +124,45 @@
     };
     box.append(label,input,ok);Spicetify.PopupModal.display({title:'Sorjel · Discord',content:box});
   };
-  // Use the mounted Lyrics Plus instance's native save method. Never click
-  // the toggle button: on an already saved song that would delete the entry.
+  // Send only lyrics to the paired loopback bridge; leave Lyrics Plus storage intact.
+  const endpoint='http://127.0.0.1:38764/'+'__PAIR__';
+  async function cacheRequest(action,id,song,summary){
+    const res=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
+      signal:AbortSignal.timeout(10000),body:JSON.stringify({disk:action,id:id?.slice(14),song,...summary})});
+    if(res.status===507)throw Error('full');
+    if(!res.ok)throw Error('cache');
+    return res.json();
+  }
+  let migration=null,cacheBusy=false;
+  async function migrate(store){
+    if(!migration){
+      const entries=Object.entries(JSON.parse(store.getItem('lyrics-plus:local-lyrics')||'{}'));
+      migration={entries,index:0,verified:0};
+    }
+    const m=migration;
+    while(m.index<m.entries.length){
+      const [id,song]=m.entries[m.index];
+      if(!/^spotify:track:[A-Za-z0-9]{22}$/.test(id)){m.index++;continue}
+      const result=await cacheRequest('import',id,song);
+      if(result.verified)m.verified++;
+      m.index++;
+    }
+    if(m.entries.length){
+      await cacheRequest('finish',null,null,{total:m.entries.length,verified:m.verified});
+      if(m.verified!==m.entries.length)Spicetify.showNotification?.(
+        (isHu?'Sorjel · Átmásolva: ':'Sorjel · Imported: ')+m.verified+'/'+m.entries.length,true);
+    }
+    migration={entries:[],index:0};
+  }
+  async function showCache(){
+    try{
+      const {count,bytes,limit}=await cacheRequest('stats');
+      Spicetify.showNotification((isHu?'Sorjel · Dalok: ':'Sorjel · Tracks: ')+count+' · '+(bytes/1e6).toFixed(2)+' / '+limit/1e6+' MB');
+    }catch{Spicetify.showNotification(isHu?'A Sorjel nem érhető el.':'Sorjel unavailable.',true)}
+  }
   let cacheTrack='',cacheDone=false,cacheNext=0,cacheMenu=null,cacheWarned=false;
-  function autoCache(id){
+  async function autoCache(id){
+    if(cacheBusy)return;
     if(cacheTrack!==id){cacheTrack=id;cacheDone=false;cacheNext=0}
     if(Date.now()<cacheNext)return;
     cacheNext=Date.now()+750;
@@ -142,8 +177,12 @@
           self.setState(next);
         });
         cacheMenu.register();
+        new Spicetify.Menu.Item(isHu?'Sorjel · Gyorsítótár mérete':'Sorjel · Cache size',false,showCache).register();
       }
-      if(!enabled||cacheDone||!/^spotify:track:[A-Za-z0-9]{22}$/.test(id))return;
+      if(!enabled)return;
+      cacheBusy=true;
+      if(!migration||migration.entries.length)await migrate(store);
+      if(cacheDone||!/^spotify:track:[A-Za-z0-9]{22}$/.test(id))return;
       for(const root of document.querySelectorAll('.lyrics-lyricsContainer-LyricsContainer')){
         const key=Object.keys(root).find(k=>k.startsWith('__reactFiber$')||k.startsWith('__reactInternalInstance$'));
         let fiber=key&&root[key];
@@ -157,20 +196,20 @@
           const timed=list=>Array.isArray(list)&&list.some(r=>Number.isFinite(r?.startTime)&&read(r));
           if(!timed(synced)&&!timed(karaoke))break;
           if(Spicetify.Player.data?.item?.uri!==id)return;
-          owner.saveLocalLyrics(id,{synced,unsynced,karaoke,genius:null});
+          await cacheRequest('save',id,{synced,unsynced,karaoke});
           cacheDone=true;
-          checked=0;
-          savedUri='';
           return;
         }
       }
     }catch(error){
       cacheNext=Date.now()+10000;
-      if(error?.name==='QuotaExceededError'&&!cacheWarned){
+      if(!cacheWarned){
         cacheWarned=true;
-        Spicetify.showNotification?.(isHu?'Sorjel: megtelt a Lyrics Plus helyi tárhelye.':'Sorjel: Lyrics Plus storage is full.',true);
+        Spicetify.showNotification?.(error.message==='full'
+          ?(isHu?'Sorjel: megtelt az 500 MB-os gyorsítótár.':'Sorjel: 500 MB cache full.')
+          :(isHu?'Sorjel: a fájlmentés sikertelen, újrapróbálom.':'Sorjel: file save failed, retrying.'),true);
       }
-    }
+    }finally{cacheBusy=false}
   }
   let bound=null;
   async function tick(){
@@ -214,7 +253,7 @@
     }
     pending=true;clear=false;
     try{
-      const res=await fetch('http://127.0.0.1:38764/'+ '__PAIR__',{
+      const res=await fetch(endpoint,{
         method:'POST',body,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
         signal:AbortSignal.timeout(2000)});
       if(res.status===409){uploaded=-1;last='';return}

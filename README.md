@@ -52,13 +52,15 @@ $cli = "$env:LOCALAPPDATA\spicetify\spicetify.exe"
 & $cli apply
 ```
 
-Open **Lyrics Plus → Synced** in Spotify. Wait for timed lines to load. After saving, the cache button should show **Lyrics cached** on hover. No Spotify token is required by Sorjel.
+Open **Lyrics Plus → Synced** in Spotify. Wait for timed lines. The Lyrics Plus cache indicator only shows its own saves.
 
-### Automatic Lyrics Plus cache
+### File cache · 500 MB
 
-Leave Lyrics Plus open while listening. You can minimize Spotify. Sorjel uses the built-in Lyrics Plus save function when timed lyrics for the current song load. Existing entries are skipped. The cache uses local disk space and survives restarts. On later plays the saved track can work without opening the lyrics view. Sorjel cannot cache lyrics that Lyrics Plus never loaded.
+In the Spotify profile menu, **Sorjel · Auto-save lyrics** defaults to on independently of sharing. **Sorjel · Cache size** shows the track count and combined file size. Keep the local bridge and Discord desktop running. Leave Lyrics Plus open for new tracks. You can minimize Spotify. Saved timed lyrics work on later plays without opening that view.
 
-The Spotify profile menu has a **Sorjel · Auto-save lyrics** toggle. It defaults to on independently of Discord sharing. Turn it off before deleting entries in Lyrics Plus to prevent saving them again on later plays. If local storage fills up, clear unwanted entries manually. Only save content you may store and share. Compatibility depends on your Lyrics Plus version.
+With auto-save enabled, Sorjel copies saved Spotify tracks from Lyrics Plus at startup and verifies the files. It keeps both the originals and any conflicting existing files. Untimed lyrics are copied but cannot drive synchronized lines. This leaves the original storage usage unchanged. Clearing Lyrics Plus does not clear Sorjel files.
+
+Plain-text JSON files live in Lyrics/Cache beside bridge.cjs (%LOCALAPPDATA%\Sorjel\Lyrics\Cache with the installer). The 500,000,000-byte limit excludes custom .lrc files. Sorjel warns and skips a save that would exceed the limit. To free space, disable auto-save, back up the folder and move selected JSON files out. Entries still in Lyrics Plus may be imported again. Only save content you may store and share.
 
 ### Alternative · Install from source
 

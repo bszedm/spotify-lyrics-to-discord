@@ -59,9 +59,72 @@ function parseLrc(text){
  }
  return result.sort((a,b)=>a[0]-b[0]);
 }
+const LIMIT=500_000_000;
+const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9]{22}$/.test(id);
+// Spotify IDs are case sensitive, even on Windows.
+function diskCache(root,limit=LIMIT){
+ const dir=root+'/Cache';
+ function prepare(){
+   for(const path of [root,dir]){
+     if(!fs.existsSync(path))fs.mkdirSync(path);
+     if(!fs.lstatSync(path).isDirectory())throw Error('Unsafe cache directory');
+   }
+ }
+ function file(id){
+   if(!validId(id))throw Error('Invalid track');
+   return dir+'/'+Buffer.from(id).toString('hex')+'.json';
+ }
+ function stats(){
+   prepare();
+   let bytes=0,count=0;
+   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+     if(!entry.isFile()||!/^([a-f0-9]{44})\.json$/.test(entry.name))continue;
+     bytes+=fs.lstatSync(dir+'/'+entry.name).size;count++;
+   }
+   return {bytes,count,limit};
+ }
+ function read(id){
+   const path=file(id);
+   if(!fs.existsSync(path))return;
+   const stat=fs.lstatSync(path);
+   if(!stat.isFile()||stat.size>4194304)throw Error('Invalid file');
+   return JSON.parse(fs.readFileSync(path,'utf8'));
+ }
+ function put(id,song){
+   const path=file(id);
+   if(![song?.synced,song?.karaoke,song?.unsynced].some(a=>Array.isArray(a)&&a.length))return 422;
+   prepare();
+   const body=JSON.stringify(song);
+   if(fs.existsSync(path)){
+     const prior=read(id);
+     if(JSON.stringify(prior)===body)return 200;
+     return 409;
+   }
+   if(stats().bytes+Buffer.byteLength(body)>limit)return 507;
+   const tmp=path+'.'+crypto.randomUUID()+'.tmp';
+   try{
+     fs.writeFileSync(tmp,body,{flag:'wx',flush:true});
+     if(fs.readFileSync(tmp,'utf8')!==body)throw Error('Verification failed');
+     fs.renameSync(tmp,path);
+   }finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp)}
+   return 201;
+ }
+ function timeline(id){
+   if(!fs.existsSync(dir))return [];
+   prepare();
+   const song=read(id);
+   const list=song?.synced?.length?song.synced:song?.karaoke;
+   if(!Array.isArray(list))return [];
+   return list.filter(r=>Number.isFinite(r?.startTime)).map(r=>[r.startTime,
+     typeof r.text==='string'?r.text:Array.isArray(r.text)?r.text.map(w=>w?.word||'').join(''):'',r.endTime])
+     .sort((a,b)=>a[0]-b[0]);
+ }
+ return {stats,put,timeline};
+}
+const disk=diskCache(__dirname+'/Lyrics');
 let localKey='',checkedAt=0,localRows=[];
 function localTimeline(data,now){
- if(!/^[a-zA-Z0-9]{22}$/.test(data.trackId)||!Number.isFinite(data.position))return;
+ if(!validId(data.trackId)||!Number.isFinite(data.position))return;
  const name=clean(data.artist+' - '+data.title).replace(/[<>:"/\\|?*]/g,'_');
  const key=data.trackId+name;
  if(key!==localKey||now-checkedAt>5000){
@@ -124,14 +187,28 @@ function main(){
    desired=card;
    plan={starts:clock.rows.slice(index,index+32).map(r=>clock.origin+r[0]-clock.lead)};
  }
+ let lastImport=null;
  const server=http.createServer((req,res)=>{
-   const end=n=>{res.writeHead(n,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Private-Network':'true','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'});res.end()};
+   const end=(n,result)=>{res.writeHead(n,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Private-Network':'true','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'});res.end(result&&JSON.stringify(result))};
    if(req.headers.host!=='127.0.0.1:38764'||req.url!=='/'+pair)return end(403);
    if(req.method==='OPTIONS')return end(204);
    if(req.method!=='POST'||!(Number(req.headers['content-length'])<=4194304))return end(400);
    let body='';req.setEncoding('utf8');req.on('data',s=>body+=s);
    req.on('end',()=>{try{
      const data=JSON.parse(body);
+     if(data?.disk){
+       if(data.disk==='stats')return end(200,{...disk.stats(),lastImport});
+       if(data.disk==='finish'){
+         const {total,verified}=data;
+         if(!Number.isSafeInteger(total)||!Number.isSafeInteger(verified)||verified<0||verified>total)return end(400);
+         lastImport={total,verified};
+         return end(200,lastImport);
+       }
+       if(!validId(data.id)||!['import','save'].includes(data.disk))return end(400);
+       const code=disk.put(data.id,data.song);
+       if(code===409||code===422)return end(200,{verified:false});
+       return end(code,{verified:code===200||code===201});
+     }
      const now=performance.now();
      let rows=[],lead=1000;
      if(data){
@@ -148,6 +225,9 @@ function main(){
        }
        const local=localTimeline(data,now);
        if(local?.length){rows=local;lead=1000}
+       else if(!rows.length&&validId(data.trackId)){
+         try{rows=disk.timeline(data.trackId)}catch{}
+       }
        if(!data.tail)Object.assign(data,splitRow(data.line));
      }else cache=null;
      const update=activity(data);
@@ -218,5 +298,5 @@ function main(){
    sock.write(frame(1,{cmd:'SET_ACTIVITY',args:{pid:process.pid,activity:desired},nonce}));
  },40);
 }
-module.exports={activity,frame,eligible,parseLrc};
+module.exports={diskCache,activity,frame,eligible,parseLrc};
 if(require.main===module)main();

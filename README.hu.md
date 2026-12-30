@@ -52,13 +52,15 @@ $cli = "$env:LOCALAPPDATA\spicetify\spicetify.exe"
 & $cli apply
 ```
 
-Spotifyban nyisd meg a **Lyrics Plus → Synced** nézetet. Várd meg az időzített sorokat. Mentés után a gyorsítótár gombjára mutatva a **Lyrics cached** felirat látszik. A Sorjel nem kér Spotify-tokent.
+Spotifyban nyisd meg a **Lyrics Plus → Synced** nézetet. Várd meg az időzített sorokat. A Lyrics Plus saját mentésjelzője a Sorjel fájljait nem mutatja.
 
-### Automatikus mentés a Lyrics Plusban
+### Fájlalapú gyorsítótár · 500 MB
 
-Hallgatás közben hagyd nyitva a Lyrics Plust. A Spotifyt leteheted a tálcára. Amint az aktuális dal időzített szövege betöltődik, a Sorjel a Lyrics Plus saját mentési funkciójával elmenti. A meglévő mentéseket kihagyja. A gyorsítótár helyet foglal a gépen, és újraindítás után is megmarad. A mentett szám következő lejátszásakor már nem kell megnyitni a nézetet. Ha a Lyrics Plus egyáltalán nem töltötte be a szöveget, a Sorjel sem tudja elmenteni.
+A Spotify profilmenüjében a **Sorjel · Automatikus dalszövegmentés** alapból aktív, a megosztástól függetlenül. A **Sorjel · Gyorsítótár mérete** a dalok számát és a fájlok összméretét mutatja. A mentéshez fusson a Sorjel helyi hídja és az asztali Discord. Új számoknál hagyd nyitva a Lyrics Plust, a Spotify ablakát lekicsinyítheted. A már mentett időzített sorokat a Sorjel később a nézet megnyitása nélkül is használja.
 
-A Spotify profilmenüjében a **Sorjel · Automatikus dalszövegmentés** kapcsoló alapból be van kapcsolva, a Discord-megosztástól függetlenül. Ha végleg törölnél egy bejegyzést, előbb kapcsold ki az automatikus mentést. Ha a helyi tárhely megtelik, töröld a felesleges bejegyzéseket a Lyrics Plusban. Csak olyan tartalmat ments, amelyet tárolhatsz és megoszthatsz. A működés a Lyrics Plus verziójától függ.
+Bekapcsolt mentésnél a Sorjel induláskor átmásolja a Lyrics Plus helyi Spotify-dalait. Ellenőrzi a fájlokat, a meglévő eltérő példányokat és az eredeti mentéseket megőrzi. Az időzítés nélküli szövegek is átkerülnek, de soronként nem szinkronizálhatók. A régi tárhely ettől nem ürül ki. A Lyrics Plus saját törlőgombja nem törli a Sorjel fájljait.
+
+A fájlok olvasható JSON formátumban a Lyrics/Cache mappába kerülnek a bridge.cjs mellett (telepítővel %LOCALAPPDATA%\Sorjel\Lyrics\Cache). A korlát 500 000 000 bájt, a kézi .lrc fájlok nélkül. Ha egy dal nem fér be, a Sorjel figyelmeztet és kihagyja. Helyfelszabadítás előtt kapcsold ki az automatikus mentést, készíts biztonsági másolatot, majd helyezd át a kiválasztott JSON-fájlokat. A Lyrics Plusban megmaradt dalok újból átkerülhetnek. Csak tárolásra és megosztásra engedélyezett szöveget használj.
 
 ### Másik lehetőség · Telepítés forrásból
 
