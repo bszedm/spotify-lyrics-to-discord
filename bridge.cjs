@@ -48,6 +48,48 @@ function eligible(now,recent,starts,urgent=false){
  }
  return longer<5-recent.length;
 }
+// Search a bounded set of schedules, scoring milliseconds of visible lyrics.
+// A second line earns less than the first, so sparse passages stay single.
+function choose(rows,i,t,history,allowPair=true){
+ const limit=t+30000;
+ let beam=[{sent:history,score:0,first:0,covered:false}];
+ for(let j=i;j<rows.length&&j<i+32&&rows[j][0]<limit;j++){
+   const row=rows[j],next=rows[j+1],at=Math.max(t,row[0]);
+   const end=Math.min(limit,next?.[0]??limit,row[2]>row[0]?row[2]:at+8000);
+   const length=Math.max(0,end-at);
+   const pair=allowPair&&next&&next[0]-at<=3500&&next[0]-at>=700&&end>=next[0]-250&&
+     row[1].trim().length>=2&&next[1].trim().length>=2&&row[1].length<=29&&next[1].length<=29;
+   const options=[];
+   for(const state of beam){
+     const sent=state.sent.filter(x=>at-x<20200);
+     const {first,score,covered}=state;
+     options.push({sent,first,score:score+(covered?length*.78:0),covered:false});
+     if(covered||!row[1].trim()||length<350||sent.length>=5||at-sent.at(-1)<900)continue;
+     const use=[...sent,at];
+     options.push({sent:use,score:score+length,first:j===i?1:first,covered:false});
+     if(pair)options.push({sent:use,score:score+length-180,first:j===i?2:first,covered:true});
+   }
+   // Retain capacity for later lines even if skipping currently scores less.
+   options.sort((a,b)=>b.score-a.score);
+   const seen=new Set();
+   beam=options.filter(x=>{
+     const key=x.sent.length*2+Number(x.covered);
+     if(seen.has(key))return false;
+     seen.add(key);return true;
+   });
+ }
+ return beam[0].first;
+}
+function correctClock(old,id,origin,now){
+ if(!old||old.meta.trackId!==id||Math.abs(old.origin-origin)>650)return {origin};
+ const error=origin-old.origin;
+ if(Math.abs(error)<80)return {origin:old.origin};
+ if(Number.isFinite(old.sample)&&Math.abs(old.sample-origin)<100){
+   if(now-old.sampleTime<80)return {origin:old.origin,sample:old.sample,sampleTime:old.sampleTime};
+   return {origin:(old.sample+origin)/2};
+ }
+ return {origin:old.origin,sample:origin,sampleTime:now};
+}
 function parseLrc(text){
  const result=[],offset=Number(text.match(/\[offset:([+-]?\d+)\]/i)?.[1]||0);
  for(const row of text.split(/\r?\n/)){
@@ -106,10 +148,19 @@ function diskCache(root,limit=LIMIT){
      fs.writeFileSync(tmp,body,{flag:'wx',flush:true});
      if(fs.readFileSync(tmp,'utf8')!==body)throw Error('Verification failed');
      fs.renameSync(tmp,path);
+     if(active?.id===id)active=null;
    }finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp)}
    return 201;
  }
+ let active;
  function timeline(id){
+   const now=performance.now();
+   if(active?.id===id&&now<active.until)return active.rows;
+   const rows=loadRows(id);
+   active={id,rows,until:now+15000};
+   return rows;
+ }
+ function loadRows(id){
    if(!fs.existsSync(dir))return [];
    prepare();
    const song=read(id);
@@ -119,7 +170,14 @@ function diskCache(root,limit=LIMIT){
      typeof r.text==='string'?r.text:Array.isArray(r.text)?r.text.map(w=>w?.word||'').join(''):'',r.endTime])
      .sort((a,b)=>a[0]-b[0]);
  }
- return {stats,put,timeline};
+ function matches(id,hash){
+   try{
+     prepare();
+     const path=file(id),stat=fs.lstatSync(path);
+     return stat.isFile()&&stat.size<=4194304&&crypto.createHash('sha256').update(fs.readFileSync(path)).digest('hex')===hash;
+   }catch{return false}
+ }
+ return {stats,put,timeline,matches};
 }
 const disk=diskCache(__dirname+'/Lyrics');
 let localKey='',checkedAt=0,localRows=[];
@@ -167,7 +225,7 @@ function main(){
  if(!/^[a-f0-9]{64}$/.test(pair))throw Error((isHu?'Futtasd a telepítőt.':'Run setup first.'));
  let desired=null,seen=0,sent='null',ready=preview,sock,nonce='',deadline=0;
  const recent=[];
- let plan=null,previous=null,clock=null,cache=null;
+ let paired=null,decision=null,plan=null,previous=null,clock=null,cache=null;
  function advance(now){
    if(!clock)return;
    if(now>=clock.end){desired=plan=clock=cache=null;return}
@@ -185,7 +243,7 @@ function main(){
    const card=activity({...clock.meta,...splitRow(text)});
    card.timestamps=clock.timestamps;
    desired=card;
-   plan={starts:clock.rows.slice(index,index+32).map(r=>clock.origin+r[0]-clock.lead)};
+   plan={index:index-1,timed:!!text,starts:clock.rows.slice(index,index+32).map(r=>clock.origin+r[0]-clock.lead)};
  }
  let lastImport=null;
  const server=http.createServer((req,res)=>{
@@ -198,6 +256,10 @@ function main(){
      const data=JSON.parse(body);
      if(data?.disk){
        if(data.disk==='stats')return end(200,{...disk.stats(),lastImport});
+       if(data.disk==='check'&&Array.isArray(data.entries)&&data.entries.length<=16){
+         const same=data.entries.filter(x=>validId(x?.id)&&disk.matches(x.id,x.hash)).map(x=>x.id);
+         return end(200,{same});
+       }
        if(data.disk==='finish'){
          const {total,verified}=data;
          if(!Number.isSafeInteger(total)||!Number.isSafeInteger(verified)||verified<0||verified>total)return end(400);
@@ -228,16 +290,19 @@ function main(){
        else if(!rows.length&&validId(data.trackId)){
          try{rows=disk.timeline(data.trackId)}catch{}
        }
+       if(Number.isFinite(data.offset))lead-=Math.max(-5000,Math.min(5000,data.offset));
        if(!data.tail)Object.assign(data,splitRow(data.line));
      }else cache=null;
      const update=activity(data);
      if(update?.timestamps&&desired?.timestamps&&update.details===desired.details&&
         Math.abs(update.timestamps.start-desired.timestamps.start)<=1&&
         Math.abs(update.timestamps.end-desired.timestamps.end)<=1)update.timestamps=desired.timestamps;
+     const prior=clock;
      desired=update;seen=now;plan=null;clock=null;
      if(update?.timestamps){
-       const origin=now-data.position;
-       clock={origin,end:origin+data.duration,lead,rows,meta:data,timestamps:update.timestamps};
+       const corrected=correctClock(prior,data.trackId,now-data.position,now);
+       const origin=corrected.origin;
+       clock={...corrected,end:origin+data.duration,lead,rows,meta:data,timestamps:update.timestamps};
        if(rows.length){advance(now);return end(204)}
      }
      const f=data?.forecast;
@@ -290,7 +355,28 @@ function main(){
    if(recent.length>=5)return;
    const urgent=!desired||!previous||previous.type!==desired.type||previous.details!==desired.details||
      Math.abs(previous.timestamps?.start-desired.timestamps?.start)>2;
-   if(!eligible(now,recent,plan?.starts,urgent))return;
+   if(clock&&plan?.timed){
+     const {rows,origin,lead,meta}=clock,i=plan.index,t=now-origin+lead;
+     const lineKey=j=>JSON.stringify([meta.trackId,meta.title,j,rows[j][0],rows[j][1],lead,desired.type,desired.assets?.large_image]);
+     const key=lineKey(i);
+     if(!urgent&&paired?.first===key&&rows[i+1]&&paired.second===lineKey(i+1))return;
+     if(!urgent&&paired?.second===key)return;
+     if(!urgent&&now-recent.at(-1)<900)return;
+     if(!urgent&&decision?.key===key&&decision.until>now)return;
+     const action=choose(rows,i,t,recent.map(x=>x-origin+lead),!!desired.assets);
+     if(!urgent&&!action){
+       decision={key,until:Math.min(now+750,(recent[0]??now)+20200)};
+       return;
+     }
+     decision=null;paired=null;
+     if(action===2&&desired.assets){
+       paired={first:key,second:lineKey(i+1)};
+       desired.assets.large_text=clean(rows[i+1][1]);
+     }
+   }else{
+     if(!eligible(now,recent,plan?.starts,urgent))return;
+     paired=decision=null;
+   }
    previous=desired;
    sent=JSON.stringify(desired);
    if(preview){console.log(desired||(isHu?'Szünet':'Paused'));return}
@@ -298,5 +384,5 @@ function main(){
    sock.write(frame(1,{cmd:'SET_ACTIVITY',args:{pid:process.pid,activity:desired},nonce}));
  },40);
 }
-module.exports={diskCache,activity,frame,eligible,parseLrc};
+module.exports={choose,correctClock,diskCache,activity,frame,eligible,parseLrc};
 if(require.main===module)main();

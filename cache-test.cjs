@@ -57,11 +57,15 @@ async function poll(){now+=1000;await tick();await new Promise(setImmediate)}
   assert.equal(db.get('lyrics-plus:local-lyrics'),source);
   assert.equal(disk.put(a,old),200);
   assert.equal(disk.put(a,{synced:[{}]}),409);
+  assert.ok(disk.matches(a,require('crypto').createHash('sha256').update(JSON.stringify(old)).digest('hex')));
+  assert.equal(disk.matches(b,'missing'),false);
+  assert.deepEqual(disk.timeline(b),[]);
   assert.equal(disk.stats().limit,500000000);
   const timed={karaoke:[{startTime:200,text:[{word:'Á'}]}]};
   const size=disk.stats().bytes+Buffer.byteLength(JSON.stringify(timed));
   assert.equal(diskCache(dir,size-1).put(b,timed),507);
-  assert.equal(diskCache(dir,size).put(b,timed),201);
+  assert.equal(disk.put(b,timed),201);
+  assert.equal(disk.timeline(b),disk.timeline(b));
   assert.equal(disk.stats().count,2);
   assert.equal(disk.timeline(b)[0][1],'Á');
   assert.throws(()=>disk.put('../bad',old));

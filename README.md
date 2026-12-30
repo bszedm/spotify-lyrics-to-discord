@@ -11,6 +11,14 @@ Sorjel shows the current line of a song on your Discord profile alongside the ti
 | Switch tracks | Follows the next track until you select **Stop** |
 | Pause playback | Requests removal of the activity within the update budget |
 
+### Sorjel v1.7.0 · Timing
+
+Open **Sorjel · Sync offset** in the Spotify profile menu. Adjust all timed lyrics from −5000 to +5000 ms. Try −250 if lyrics appear late or +250 if early. Zero restores default timing. This adjustment adds to existing timing settings. Live lines without timestamps cannot be advanced.
+
+Sorjel plans up to 30 seconds and 32 lines ahead. During fast passages, a second short line can appear alongside the cover before it is sung. Some Discord views may truncate it. The update budget can still cause skipped lines. The local clock ignores small jitter, corrects moderate drift after two samples and follows large jumps immediately.
+
+Sorjel keeps the current file timeline in memory. When Web Crypto is available, startup compares checksums for existing Lyrics Plus saves in batches of 16 and transfers only missing or differing entries in full. Current-track saves can run alongside the background check.
+
 ### Choose the Discord activity type
 
 Open the Spotify profile menu → **Sorjel · Activity type** and choose **Playing**, **Listening** (default) or **Watching**. The check mark indicates your selection. Sorjel remembers it on this device and sends it with the next permitted Discord update. After updating, restart Spotify once if the menu is missing.

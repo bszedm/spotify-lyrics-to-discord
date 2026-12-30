@@ -11,6 +11,14 @@ A Sorjel megjeleníti a Discord-profilodon az aktuális dalszövegsort, a szám 
 | Számot váltasz | A következő zenét is megosztja a **Leállítás** gomb megnyomásáig |
 | Szünetelteted a zenét | A következő engedélyezett frissítéskor törli az aktivitást |
 
+### Sorjel v1.7.0 · Időzítés
+
+A Spotify profilmenüjében válaszd a **Sorjel · Szinkroneltolás** menüpontot. Az összes időzített szöveget −5000 és +5000 ms között állíthatod. Ha késik, próbáld a −250 értéket. Ha siet, próbáld a +250 értéket. A 0 visszaállítja az alapidőzítést. Az érték hozzáadódik a meglévő időzítési beállításokhoz. A csak képernyőről olvasott, időbélyeg nélküli sorokat nem lehet előrehozni.
+
+A Sorjel legfeljebb 30 másodpercre és 32 sorra tervez előre. Gyors részeknél a borító melletti második sorban előre megjelenhet a következő rövid sor. A Discord egyes nézetei ezt levághatják. A frissítési keret miatt továbbra is maradhatnak ki sorok. A belső óra kis ingadozásokat kiszűr, közepes eltéréseket két minta után korrigál, a nagy ugrásokat azonnal követi.
+
+A Sorjel memóriában tartja az aktuális fájl időzítését. Induláskor 16-os csoportokban hasonlítja össze a korábbi Lyrics Plus-mentések ellenőrzőösszegét a helyi fájlokkal, ha a Web Crypto elérhető. Csak az eltérő vagy hiányzó mentéseket küldi át teljesen. A régi mentések ellenőrzése közben az aktuális dal mentése külön futhat.
+
 ### A Discord-aktivitás típusának kiválasztása
 
 A Spotify profilmenüjében nyisd meg a **Sorjel · Aktivitás típusa** almenüt. Válassz a **Playing** (Játszik), **Listening** (Hallgatja, alapértelmezett) és **Watching** (Nézi) között. A pipa mutatja az aktív választást. A Sorjel ezen a gépen megjegyzi a módot, és a következő engedélyezett Discord-frissítéskor elküldi. Ha frissítés után hiányzik a menü, indítsd újra a Spotifyt.

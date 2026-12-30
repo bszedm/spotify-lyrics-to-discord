@@ -112,6 +112,18 @@ const windowMock={Spicetify};vm.runInNewContext(fs.readFileSync('sorjel.js','utf
  now+=95000;loop();assert.equal(writes.at(-1).args.activity.details,'Másik');
  assert.equal(writes.at(-1).args.activity.state,'♪ Teszt');
  ack();now+=22000;
+ const dense={...track,position:0,cover:'spotify:image:'+'f'.repeat(40),
+   sheet:Array.from({length:18},(_,i)=>[1000+i*1800,'Line '+i])};
+ post(key,dense);loop();ack();
+ assert.equal(writes.at(-1).args.activity.assets.large_text,'Line 1');
+ const count=writes.length;
+ now+=1100;post(key,{...dense,position:1100});loop();
+ now+=800;loop();assert.equal(writes.length,count);
+ now+=22000;post(key,{...track,sheet,offset:3000});loop();ack();
+ assert.equal(writes.at(-1).args.activity.state,'Sor 1');
+ now+=22000;post(key,{...track,sheet,offset:-4500});loop();ack();
+ assert.equal(writes.at(-1).args.activity.state,'Sor 3');
+ now+=22000;
  const localFs=vm.runInNewContext('fs',fake);
  localFs.lstatSync=()=>({isFile:()=>true,size:2048});
  localFs.readFileSync=()=>sheet.map(([ms,s])=>'['+Math.floor(ms/60000)+':'+String(ms/1000%60).padStart(2,'0')+'.00]LRC '+s).join('\n');

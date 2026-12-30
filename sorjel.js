@@ -13,6 +13,24 @@
     const saved=window.localStorage?.getItem('sorjel.activityType');
     if(['0','2','3'].includes(saved))activityType=Number(saved);
   }catch{}
+  let offset=0;
+  try{offset=Math.max(-5000,Math.min(5000,Number(window.localStorage?.getItem('sorjel.offset'))||0))}catch{}
+  function editOffset(){
+    const box=document.createElement('div'),input=document.createElement('input'),ok=document.createElement('button');
+    box.textContent=isHu?'Eltolás ms-ban (−5000 … 5000). Pozitív érték késleltet. ':'Offset in ms (−5000 … 5000). Positive delays lyrics. ';
+    input.type='number';input.min='-5000';input.max='5000';input.value=String(offset);
+    input.style.cssText='background:white;color:black;padding:8px;width:110px';
+    ok.textContent=isHu?'Mentés':'Save';ok.style.cssText='margin:10px;padding:8px;cursor:pointer';
+    ok.onclick=()=>{
+      if(!input.value||!input.reportValidity())return;
+      offset=Number(input.value);last='';
+      try{window.localStorage.setItem('sorjel.offset',String(offset))}
+      catch{Spicetify.showNotification(isHu?'Csak erre a munkamenetre érvényes.':'Applied for this session only.',true)}
+      Spicetify.PopupModal.hide();
+    };
+    box.append(input,ok);
+    Spicetify.PopupModal.display({title:isHu?'Sorjel · Szinkroneltolás':'Sorjel · Sync offset',content:box});
+  }
   function registerModes(){
     const menu=window.Spicetify?.Menu;
     if(modeMenu||!menu?.Item||!menu?.SubMenu)return;
@@ -25,6 +43,7 @@
     }));
     modeMenu=new menu.SubMenu(isHu?'Sorjel · Aktivitás típusa':'Sorjel · Activity type',items);
     modeMenu.register();
+    new menu.Item(isHu?'Sorjel · Szinkroneltolás':'Sorjel · Sync offset',false,editOffset).register();
   }
   let uri='', composer='', pending=false, clear=false, last='', since=0;
   const btn=document.createElement('button');
@@ -51,6 +70,7 @@
   if(window.localStorage?.getItem('sorjel.paused')!=='yes'){uri='waiting';btn.textContent=(isHu?'Sorjel · Leállítás':'Sorjel · Stop')}
   document.body.appendChild(btn);
   const selector='.lyrics-lyricsContainer-SyncedLyricsPage .lyrics-lyricsContainer-LyricsLine-active:not(.lyrics-lyricsContainer-LyricsLine-hidden) p:first-of-type';
+  let legacyRaw='',legacyData=null;
   let savedUri='',rows=[],checked=0;
   let forecast=null,sheet=[],revision=0,uploaded=-1,delay=0,anchor;
   const read=r=>typeof r?.text==='string'?r.text.trim():Array.isArray(r?.text)?r.text.map(w=>w?.word||'').join('').trim():'';
@@ -62,7 +82,9 @@
       if(!store)return '';
       if(savedUri!==id||Date.now()-checked>5000){
         checked=Date.now();savedUri=id;rows=[];
-        const song=JSON.parse(store.getItem('lyrics-plus:local-lyrics')||'{}')?.[id];
+        const raw=store.getItem('lyrics-plus:local-lyrics')||'{}';
+        if(raw!==legacyRaw){legacyData=JSON.parse(raw);legacyRaw=raw}
+        const song=legacyData?.[id];
         const list=song?.synced?.length?song.synced:song?.karaoke;
         if(Array.isArray(list))rows=list.filter(r=>Number.isFinite(r?.startTime)).sort((a,b)=>a.startTime-b.startTime);
         const fresh=rows.map(r=>[r.startTime,read(r).slice(0,250),r.endTime]);
@@ -134,25 +156,44 @@
     return res.json();
   }
   let migration=null,cacheBusy=false;
+  let importing=false,retryImport=0;
   async function migrate(store){
-    if(!migration){
-      const entries=Object.entries(JSON.parse(store.getItem('lyrics-plus:local-lyrics')||'{}'));
-      migration={entries,index:0,verified:0};
-    }
-    const m=migration;
-    while(m.index<m.entries.length){
-      const [id,song]=m.entries[m.index];
-      if(!/^spotify:track:[A-Za-z0-9]{22}$/.test(id)){m.index++;continue}
-      const result=await cacheRequest('import',id,song);
-      if(result.verified)m.verified++;
-      m.index++;
-    }
-    if(m.entries.length){
-      await cacheRequest('finish',null,null,{total:m.entries.length,verified:m.verified});
-      if(m.verified!==m.entries.length)Spicetify.showNotification?.(
-        (isHu?'Sorjel · Átmásolva: ':'Sorjel · Imported: ')+m.verified+'/'+m.entries.length,true);
-    }
-    migration={entries:[],index:0};
+    if(importing||Date.now()<retryImport)return;
+    importing=true;
+    try{
+      if(!migration){
+        legacyRaw=store.getItem('lyrics-plus:local-lyrics')||'{}';
+        legacyData=JSON.parse(legacyRaw);
+        const entries=Object.entries(legacyData);
+        migration={entries,index:0,verified:0};
+      }
+      const m=migration;
+      while(m.index<m.entries.length){
+        if(store.getItem('sorjel.autoCache')==='off')return;
+        if(window.crypto?.subtle&&m.index%16===0){
+          const entries=await Promise.all(m.entries.slice(m.index,m.index+16).map(async ([uri,song])=>{
+            const bytes=new TextEncoder().encode(JSON.stringify(song));
+            const digest=await window.crypto.subtle.digest('SHA-256',bytes);
+            return {id:uri.slice(14),hash:Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')};
+          }));
+          m.same=new Set((await cacheRequest('check',null,null,{entries})).same);
+        }
+        const [id,song]=m.entries[m.index];
+        if(!/^spotify:track:[A-Za-z0-9]{22}$/.test(id)){m.index++;continue}
+        const result=m.same?.has(id.slice(14))?{verified:true}:await cacheRequest('import',id,song);
+        if(result.verified)m.verified++;
+        m.index++;
+      }
+      if(m.entries.length){
+        await cacheRequest('finish',null,null,{total:m.entries.length,verified:m.verified});
+        if(m.verified!==m.entries.length)Spicetify.showNotification?.(
+          (isHu?'Sorjel · Átmásolva: ':'Sorjel · Imported: ')+m.verified+'/'+m.entries.length,true);
+      }
+      migration={entries:[],index:0};
+    }catch(error){
+      if(!retryImport)Spicetify.showNotification?.(isHu?'Sorjel: az átmásolás szünetel, újrapróbálom.':'Sorjel: import paused, retrying.',true);
+      retryImport=Date.now()+15000;
+    }finally{importing=false}
   }
   async function showCache(){
     try{
@@ -181,7 +222,7 @@
       }
       if(!enabled)return;
       cacheBusy=true;
-      if(!migration||migration.entries.length)await migrate(store);
+      if(!migration||migration.entries.length)void migrate(store);
       if(cacheDone||!/^spotify:track:[A-Za-z0-9]{22}$/.test(id))return;
       for(const root of document.querySelectorAll('.lyrics-lyricsContainer-LyricsContainer')){
         const key=Object.keys(root).find(k=>k.startsWith('__reactFiber$')||k.startsWith('__reactInternalInstance$'));
@@ -237,14 +278,14 @@
       let line='',tail='';forecast=null;
       try{
         const visible=current(changed);
-        const timed=background(item.uri,position+1000);
+        const timed=background(item.uri,position+1000-offset);
         [line,tail]=wrap(timed||visible);
       }catch{forecast=null}
-      data={...meta,composer,line,tail,position,forecast,duration,trackId:item.uri.slice(14),delay,revision,activityType};
+      data={...meta,composer,line,tail,position,forecast,duration,trackId:item.uri.slice(14),delay,offset,revision,activityType};
     }
     const signature=JSON.stringify(data&&{...data,position:undefined,forecast:forecast&&[forecast.line,forecast.tail,Math.round(data.position+forecast.starts[0])]});
     const origin=Date.now()-data?.position;
-    if(!clear&&signature===last&&Date.now()-since<1200&&!(Math.abs(origin-anchor)>500))return;
+    if(!clear&&signature===last&&Date.now()-since<1200&&!(Math.abs(origin-anchor)>100))return;
     if(data&&uploaded!==revision)data.sheet=sheet;
     let body=JSON.stringify(data);
     // Keep metadata and the live line usable even for an oversized local file.
